@@ -1,0 +1,8 @@
+body { font-family: Arial, Helvetica, sans-serif; padding: 12px; }
+.container { max-width: 900px; margin: 0 auto; }
+.grid { display: grid; gap: 12px; grid-template-columns: 1fr 320px; }
+label { display:block; margin-top:8px }
+input, select { width:100%; padding:6px; }
+.product { border:1px solid #ddd; padding:8px; border-radius:4px }
+.btn { display:inline-block; padding:6px 10px; background:#2b6cb0; color:#fff; border-radius:4px; text-decoration:none }
+.btn.secondary { background:#718096 }
