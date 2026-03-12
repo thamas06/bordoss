@@ -60,7 +60,7 @@ export default function Manager({ role, employees, currentUser }){
         {currentUser && currentUser.role === 'manager' && (
           <div style={{marginTop:12}}>
             <h4>Utilisateurs (assigner rôles)</h4>
-            {users.map(u=> (
+            {(users || []).map(u=> (
               <div key={u.id} style={{marginBottom:8}}>
                 <span style={{marginRight:8}}><strong>{u.name}</strong> ({u.email})</span>
                 <select value={u.role} onChange={async e=>{ try{ await assignRole(u.id, e.target.value); await refreshUsers(); setUsers(await getEmployees()); alert('Role mis à jour') }catch(err){ console.error(err); alert('Erreur') } }}>
@@ -71,7 +71,7 @@ export default function Manager({ role, employees, currentUser }){
             ))}
           </div>
         )}
-        {employees.map(emp=>{
+        {(employees || []).map(emp=>{
           const prods = products.filter(p=>p.declared_for_user_id===emp.id || p.employeeId===emp.id)
           const totalProfit = prods.reduce((acc,p)=>{
             const salesForP = sales.filter(s=>s.product_id===p.id || s.productId===p.id)

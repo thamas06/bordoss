@@ -1,27 +1,24 @@
 import React, { useState, useEffect } from 'react'
-import ProductList from '../components/ProductList'
-import SaleForm from '../components/SaleForm'
+import BatchSaleForm from '../components/BatchSaleForm'
 import { getProducts, getEmployees, getSales } from '../utils/storage'
 import { exportProductSalesToExcel } from '../utils/exportExcel'
 
 export default function Cashier(){
   const [products, setProducts] = useState([])
   const [employees, setEmployees] = useState([])
-  const [selected, setSelected] = useState(null)
   const [sales, setSales] = useState([])
 
   useEffect(()=>{
     async function load(){
-      setProducts(await getProducts())
-      setEmployees(await getEmployees())
-      setSales(await getSales())
+      const [prods, emps, sls] = await Promise.all([getProducts(), getEmployees(), getSales()])
+      setProducts(prods)
+      setEmployees(emps)
+      setSales(sls)
     }
     load()
   },[])
 
-  async function refresh(){ setProducts(await getProducts()) }
-
-  async function refreshSales(){ setSales(await getSales()) }
+  async function refreshAll(){ setProducts(await getProducts()); setSales(await getSales()) }
 
   function exportSalesAll(){
     try{
@@ -33,10 +30,9 @@ export default function Cashier(){
   return (
     <div className="grid">
       <div>
-        <ProductList products={products} onSelect={p=>setSelected(p)} />
+        <BatchSaleForm products={products} employees={employees} onBatchSold={refreshAll} />
       </div>
       <aside>
-        {selected ? <SaleForm product={selected} employees={employees} onSold={()=>{ setSelected(null); refresh(); refreshSales() }} /> : <div>Sélectionnez un produit pour vendre.</div>}
         <div style={{marginTop:12}}>
           <h4>Ventes récentes</h4>
           <button className="btn" onClick={exportSalesAll}>Exporter ventes</button>
@@ -49,14 +45,13 @@ export default function Cashier(){
         </div>
         <div style={{marginTop:20, borderTop:'1px solid #ccc', paddingTop:12}}>
           <h4>Totaux par employé</h4>
-          {employees.map(emp => {
+          {(employees || []).map(emp => {
             const empSales = sales.filter(s=>String(s.employee_id)===String(emp.id) || String(s.employeeId)===String(emp.id))
             const qty = empSales.reduce((a,s)=>a + (s.qty||s.quantity||0),0)
             const amt = empSales.reduce((a,s)=>a + (s.total_sale||s.totalSale||0),0)
             return (
               <div key={emp.id} style={{marginBottom:8}}>
-                <strong>{emp.name}</strong> : {qty} articles vendus pour {amt.toFixed(2)}€
-              </div>
+                <strong>{emp.name}</strong> : {qty} articles vendus pour {amt.toFixed(2)} FCFA</div>
             )
           })}
         </div>
@@ -68,8 +63,7 @@ export default function Cashier(){
             const amt = pSales.reduce((a,s)=>a + (s.total_sale||s.totalSale||0),0)
             return (
               <div key={p.id} style={{marginBottom:8}}>
-                <strong>{p.name}</strong> : {qty} articles vendus pour {amt.toFixed(2)}€
-              </div>
+                <strong>{p.name}</strong> : {qty} articles vendus pour {amt.toFixed(2)} FCFA</div>
             )
           })}
         </div>

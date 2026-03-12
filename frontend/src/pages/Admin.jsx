@@ -1,7 +1,7 @@
 import React, { useState, useEffect } from 'react'
 import ProductForm from '../components/ProductForm'
 import ProductList from '../components/ProductList'
-import { getProducts, getSales, getEmployees } from '../utils/storage'
+import { getProducts, getSales, getEmployees, deleteProduct } from '../utils/storage'
 import { assignRole } from '../utils/api'
 import { exportProductSalesToExcel } from '../utils/exportExcel'
 
@@ -9,6 +9,7 @@ export default function Admin({ role, employees, currentUser }){
   const [products, setProducts] = useState([])
   const [sales, setSales] = useState([])
   const [users, setUsers] = useState([])
+  const [editingProduct, setEditingProduct] = useState(null)
 
   useEffect(()=>{
     async function load(){
@@ -26,6 +27,19 @@ export default function Admin({ role, employees, currentUser }){
 
   async function refresh(){ setProducts(await getProducts()); setSales(await getSales()) }
   async function refreshUsers(){ setUsers(await getEmployees()) }
+
+  async function handleDelete(productId) {
+    if (window.confirm('Êtes-vous sûr de vouloir supprimer ce produit ?')) {
+      try {
+        await deleteProduct(productId);
+        await refresh();
+        alert('Produit supprimé avec succès !');
+      } catch (err) {
+        console.error(err);
+        alert('Erreur lors de la suppression du produit.');
+      }
+    }
+  }
 
   async function downloadEmployeeReport(empId){
     const token = localStorage.getItem('gd_api_token')
@@ -60,15 +74,22 @@ export default function Admin({ role, employees, currentUser }){
   return (
     <div className="grid">
       <div>
-        <ProductForm employees={employees} onSaved={refresh} role={role} />
-        <ProductList products={products} onSelect={()=>{}} role={role} employees={employees} />
+        {editingProduct ? (
+          <ProductForm
+            productToEdit={editingProduct}
+            employees={employees}
+            onSaved={() => { setEditingProduct(null); refresh(); }}
+            role={role}
+          />
+        ) : <ProductForm employees={employees} onSaved={refresh} role={role} />}
+        <ProductList products={products} onEdit={setEditingProduct} onDelete={handleDelete} role={role} employees={employees} />
       </div>
       <aside>
         <h3>Récapitulatif par employé</h3>
         {currentUser && (currentUser.role === 'admin' || currentUser.role === 'manager') && (
           <div style={{marginTop:12}}>
             <h4>Utilisateurs</h4>
-            {users.map(u=> (
+            {(users || []).map(u=> (
               <div key={u.id} style={{marginBottom:8}}>
                 <span style={{marginRight:8}}><strong>{u.name}</strong> ({u.email})</span>
                 <select value={u.role} onChange={async e=>{ try{ await assignRole(u.id, e.target.value); await refreshUsers(); setUsers(await getEmployees()); alert('Role mis à jour') }catch(err){ console.error(err); alert('Erreur') } }}>
@@ -81,22 +102,24 @@ export default function Admin({ role, employees, currentUser }){
             ))}
           </div>
         )}
-        {employees.map(emp=>{
-          const prods = products.filter(p=>p.declared_for_user_id===emp.id || p.employeeId===emp.id)
-          const totalProfit = prods.reduce((acc,p)=>{
-            const salesForP = sales.filter(s=>s.product_id===p.id || s.productId===p.id)
-            return acc + salesForP.reduce((a,s)=>a + (s.total_profit||s.totalProfit||0),0)
-          },0)
-          // compute sales totals for employee
-          const empSales = sales.filter(s=>String(s.employee_id)===String(emp.id) || String(s.employeeId)===String(emp.id))
-          const totalQty = empSales.reduce((a,s)=>a + (s.qty||s.quantity||0),0)
-          const totalAmount = empSales.reduce((a,s)=>a + (s.total_sale||s.totalSale||0),0)
+        {(employees || []).map(emp => {
+          const empSales = sales.filter(s => String(s.employee_id) === String(emp.id) || String(s.employeeId) === String(emp.id));
+          const totalQty = empSales.reduce((a, s) => a + (s.qty || s.quantity || 0), 0);
+          const totalAmount = empSales.reduce((a, s) => a + (s.total_sale || s.totalSale || 0), 0);
+
+          const employeeProfit = empSales.reduce((profit, sale) => {
+            const product = products.find(p => String(p.id) === String(sale.product_id));
+            if (!product) return profit;
+            const unitProfit = (product.sale_price || 0) - (product.cost_price || 0);
+            return profit + (unitProfit * (sale.qty || 0));
+          }, 0);
+
           return (
             <div key={emp.id} style={{marginBottom:12}}>
               <strong>{emp.name}</strong>
-              <div>Produits déclarés: {prods.length}</div>
-              <div>Ventes totales: {totalQty} articles pour {totalAmount.toFixed(2)} FCFA</div>
-              <div>Gains (visible Admin seulement): {role==='admin' ? totalProfit : '***'}</div>
+              <div>Articles vendus: {totalQty}</div>
+              <div>Montant à remettre: {totalAmount.toFixed(2)} FCFA</div>
+              <div>Bénéfice généré (Admin): {role === 'admin' ? employeeProfit.toFixed(2) + ' FCFA' : '***'}</div>
               <div style={{marginTop:6}}>
                 <button className="btn" onClick={()=>downloadEmployeeReport(emp.id)}>Télécharger Excel</button>
               </div>

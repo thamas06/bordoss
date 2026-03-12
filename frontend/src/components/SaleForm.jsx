@@ -2,7 +2,7 @@ import React, { useState } from 'react'
 import { saveSale } from '../utils/storage'
 
 export default function SaleForm({ product, employees, onSold }){
-  const [employeeId, setEmployeeId] = useState(product.declared_for_user_id || (employees[0] && employees[0].id) || '')
+  const [employeeId, setEmployeeId] = useState(product.declared_for_user_id || (Array.isArray(employees) && employees.length > 0 && employees[0].id) || '')
   const [qty, setQty] = useState(1)
   const availableStock = product.stock ?? product.stock === 0 ? product.stock : null
 
@@ -34,7 +34,7 @@ export default function SaleForm({ product, employees, onSold }){
       <h3>Vendre: {product.name}</h3>
       <label>Employé</label>
       <select value={employeeId} onChange={e=>setEmployeeId(e.target.value)}>
-        {employees.map(emp=> <option key={emp.id} value={emp.id}>{emp.name}</option>)}
+        {(employees || []).map(emp=> <option key={emp.id} value={emp.id}>{emp.name}</option>)}
       </select>
       <label>Quantité</label>
       <input type="number" value={qty} min={1} max={availableStock || ''} onChange={e=>setQty(e.target.value)} />
