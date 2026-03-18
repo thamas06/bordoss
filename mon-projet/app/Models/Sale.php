@@ -11,8 +11,20 @@ class Sale extends Model
 
     protected $fillable = ['product_id','employee_id','qty','unit_price','total_sale','total_profit'];
 
+    protected $casts = [
+        'unit_price' => 'float',
+        'total_sale' => 'float',
+        'total_profit' => 'float',
+        'qty' => 'integer',
+    ];
+
     public function product()
     {
         return $this->belongsTo(Product::class);
+    }
+
+    public function employee()
+    {
+        return $this->belongsTo(\App\Models\User::class, 'employee_id');
     }
 }

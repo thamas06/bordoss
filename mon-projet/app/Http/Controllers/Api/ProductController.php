@@ -27,13 +27,30 @@ class ProductController extends Controller
                 'purchase_price' => 'numeric',
                 'cost_price' => 'numeric',
                 'sale_price' => 'numeric',
+                'initial_stock' => 'integer|min:0',
                 'stock' => 'integer|min:0',
                 'declared_for_user_id' => 'nullable|integer'
             ]);
-            $profit = ($data['sale_price'] ?? 0) - ($data['cost_price'] ?? 0);
+
+            $salePrice = $data['sale_price'] ?? 0;
+            $costPrice = $data['cost_price'] ?? 0;
+            $initialStock = $data['initial_stock'] ?? 0;
+            $currentStock = $data['stock'] ?? $initialStock;
+
+            $profit = $salePrice - $costPrice;
+            $totalInitialSalePrice = $initialStock * $salePrice;
+            $totalCurrentSalePrice = $currentStock * $salePrice;
+
             $product = Product::create(array_merge(
                 $data,
-                ['profit' => $profit, 'declared_by_user_id' => $user->id]
+                [
+                    'profit' => $profit,
+                    'declared_by_user_id' => $user->id,
+                    'stock' => $currentStock,
+                    'initial_stock' => $initialStock,
+                    'total_initial_sale_price' => $totalInitialSalePrice,
+                    'total_current_sale_price' => $totalCurrentSalePrice,
+                ]
             ));
             return response()->json($product, 201);
         }
@@ -51,8 +68,10 @@ class ProductController extends Controller
                 'cost_price' => $src->cost_price,
                 'sale_price' => $src->sale_price,
                 'profit' => $src->profit,
-                // explicit zero stock for copied product
+                'initial_stock' => 0,
                 'stock' => 0,
+                'total_initial_sale_price' => 0,
+                'total_current_sale_price' => 0,
                 'declared_by_user_id' => $user->id,
                 'declared_for_user_id' => $data['declared_for_user_id'] ?? null,
             ]);
@@ -65,10 +84,62 @@ class ProductController extends Controller
         return $product->load('sales');
     }
 
+    public function update(Request $request, Product $product)
+    {
+        $user = $request->user();
+        if($user->role !== 'admin'){
+            return response()->json(['message'=>'Forbidden'], 403);
+        }
+
+        $data = $request->validate([
+            'name' => 'required|string',
+            'purchase_price' => 'numeric',
+            'cost_price' => 'numeric',
+            'sale_price' => 'numeric',
+            'initial_stock' => 'integer|min:0',
+            'stock' => 'integer|min:0',
+            'declared_for_user_id' => 'nullable|integer'
+        ]);
+
+        $salePrice = $data['sale_price'] ?? $product->sale_price;
+        $costPrice = $data['cost_price'] ?? $product->cost_price;
+        $initialStock = $data['initial_stock'] ?? $product->initial_stock;
+        $currentStock = $data['stock'] ?? $product->stock;
+
+        $profit = $salePrice - $costPrice;
+        $totalInitialSalePrice = $initialStock * $salePrice;
+        $totalCurrentSalePrice = $currentStock * $salePrice;
+
+        $product->update(array_merge($data, [
+            'profit' => $profit,
+            'stock' => $currentStock,
+            'initial_stock' => $initialStock,
+            'total_initial_sale_price' => $totalInitialSalePrice,
+            'total_current_sale_price' => $totalCurrentSalePrice,
+        ]));
+
+        return response()->json($product);
+    }
+
+    public function destroy(Request $request, Product $product)
+    {
+        $user = $request->user();
+        if($user->role !== 'admin'){
+            return response()->json(['message'=>'Forbidden'], 403);
+        }
+
+        $product->delete();
+        return response()->json(['message' => 'Produit supprimé']);
+    }
+
     // report per employee: products declared for employee and their sales
     public function reportForEmployee(Request $request, $employeeId)
     {
         $user = $request->user();
+
+        $employee = \App\Models\User::find($employeeId);
+        $employeeName = $employee ? $employee->name : null;
+
         $products = Product::where('declared_for_user_id', $employeeId)->get();
         $sales = Sale::whereIn('product_id', $products->pluck('id'))->get();
 
@@ -77,11 +148,14 @@ class ProductController extends Controller
             $salesForP = $sales->where('product_id', $p->id);
             foreach($salesForP as $s){
                 $rows[] = [
+                    'date' => $s->created_at ? $s->created_at->toDateTimeString() : null,
                     'product' => $p->name,
                     'qty' => $s->qty,
+                    'unit_price' => $s->unit_price,
                     'total_sale' => $s->total_sale,
                     'total_profit' => ($user->role==='admin') ? $s->total_profit : null,
                     'employee_id' => $employeeId,
+                    'employee' => $employeeName,
                 ];
             }
         }

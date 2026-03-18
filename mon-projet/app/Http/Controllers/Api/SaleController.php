@@ -30,14 +30,17 @@ class SaleController extends Controller
             return response()->json(['message' => 'Insufficient stock'], 400);
         }
 
-        // compute prices and profits
+        // compute prices and profits (always based on the latest product prices)
         $unitPrice = $product->sale_price;
-        $unitProfit = $product->profit;
+        $unitCost = $product->cost_price;
+        $unitProfit = $unitPrice - $unitCost;
         $totalSale = $unitPrice * $qty;
         $totalProfit = $unitProfit * $qty;
 
-        // decrement stock and persist
-        $product->stock -= $qty;
+        // decrement stock and update remaining sale potential
+        $currentSaleValue = $product->total_current_sale_price ?? ($product->stock * $product->sale_price);
+        $product->stock = max(0, $product->stock - $qty);
+        $product->total_current_sale_price = max(0, $currentSaleValue - $totalSale);
         $product->save();
 
         $sale = Sale::create([
@@ -49,11 +52,11 @@ class SaleController extends Controller
             'total_profit' => $totalProfit,
         ]);
 
-        return response()->json($sale, 201);
+        return response()->json($sale->load('product', 'employee'), 201);
     }
 
     public function index(Request $request)
     {
-        return Sale::with('product')->get();
+        return Sale::with(['product', 'employee'])->get();
     }
 }
