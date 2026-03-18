@@ -11,7 +11,25 @@ class ProductController extends Controller
 {
     public function index(Request $request)
     {
-        return Product::with('sales')->get();
+        $user = $request->user();
+
+        if($user->role === 'admin'){
+            // Admin sees all products
+            return Product::with('sales')->get();
+        }elseif($user->role === 'manager'){
+            // Manager sees products they declared or products declared for users
+            return Product::where('declared_by_user_id', $user->id)
+                         ->orWhereNotNull('declared_for_user_id')
+                         ->with('sales')
+                         ->get();
+        }elseif($user->role === 'caissier'){
+            // Caissier sees only products declared for them
+            return Product::where('declared_for_user_id', $user->id)
+                         ->with('sales')
+                         ->get();
+        }else{
+            return response()->json(['message'=>'Forbidden'], 403);
+        }
     }
 
     public function store(Request $request)

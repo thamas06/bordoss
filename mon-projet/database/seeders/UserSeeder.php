@@ -33,7 +33,7 @@ class UserSeeder extends Seeder
             'name' => 'Employee',
             'email' => 'employee@example.com',
             'password' => bcrypt('password123'),
-            'role' => 'caissier',
+            'role' => 'employee',
         ]);
     }
 }

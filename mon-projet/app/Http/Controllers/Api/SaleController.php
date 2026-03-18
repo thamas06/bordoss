@@ -57,6 +57,21 @@ class SaleController extends Controller
 
     public function index(Request $request)
     {
-        return Sale::with(['product', 'employee'])->get();
+        $user = $request->user();
+
+        if($user->role === 'admin'){
+            // Admin sees all sales
+            return Sale::with(['product', 'employee'])->get();
+        }elseif($user->role === 'manager'){
+            // Manager sees sales from products declared for users under their management
+            // For now, let's assume manager can see all sales (or filter by their own products)
+            // You can adjust this logic based on your business rules
+            return Sale::with(['product', 'employee'])->get();
+        }elseif($user->role === 'caissier'){
+            // Caissier sees only their own sales (where they are the employee_id)
+            return Sale::where('employee_id', $user->id)->with(['product', 'employee'])->get();
+        }else{
+            return response()->json(['message'=>'Forbidden'], 403);
+        }
     }
 }

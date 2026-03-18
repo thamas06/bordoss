@@ -44,7 +44,7 @@ class AuthController extends Controller
                 'name' => $data['name'],
                 'email' => $data['email'],
                 'password' => bcrypt($data['password']),
-                'role' => 'caissier'
+                'role' => 'employee'
             ]);
 
             $token = $user->createToken('api-token')->plainTextToken;
@@ -67,18 +67,18 @@ class AuthController extends Controller
         $role = $data['role'];
 
         // allowed roles set
-        $allowedRoles = ['admin','manager','caissier'];
+        $allowedRoles = ['admin','manager','caissier','employee'];
         if(!in_array($role, $allowedRoles)){
             return response()->json(['message'=>'Invalid role'], 422);
         }
 
         // Permission rules
-        // admin can assign any of admin, manager, caissier
-        // manager can assign caissier
+        // admin can assign any of admin, manager, caissier, employee
+        // manager can assign caissier and employee
         if($actor->role === 'admin'){
             // ok
         }elseif($actor->role === 'manager'){
-            if(!in_array($role, ['caissier'])){
+            if(!in_array($role, ['caissier','employee'])){
                 return response()->json(['message'=>'Forbidden'],403);
             }
         }else{
