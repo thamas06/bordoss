@@ -1,9 +1,10 @@
 import React, { useState, useEffect } from 'react'
+import * as XLSX from 'xlsx'
 import ProductForm from '../components/ProductForm'
 import ProductList from '../components/ProductList'
 import { getProducts, getSales, getEmployees, deleteProduct } from '../utils/storage'
 import { assignRole } from '../utils/api'
-import { exportProductSalesToExcel } from '../utils/exportExcel'
+import { exportSalesByEmployee } from '../utils/exportExcel'
 
 export default function Admin({ role, employees, currentUser }){
   const [products, setProducts] = useState([])
@@ -51,40 +52,69 @@ export default function Admin({ role, employees, currentUser }){
   }
 
   async function downloadEmployeeReport(empId){
-    const token = localStorage.getItem('gd_api_token')
-    if(token){
-      try{
-        const res = await fetch(`/api/reports/employee/${empId}`, { headers: { Authorization: 'Bearer ' + token } })
-        if(res.ok){
-          const rows = await res.json()
-          exportProductSalesToExcel(`${empId}_report.xlsx`, rows)
-          return
-        }
-      }catch(e){
-        console.warn('API report failed, falling back to local data', e)
-      }
-    }
-
-    // Fallback: build rows from local products/sales
     try{
-      const prodForEmp = products.filter(p=>p.declared_for_user_id===empId || p.employeeId===empId)
-      const rows = []
-      prodForEmp.forEach(p=>{
-        const salesForP = sales.filter(s=>s.product_id===p.id || s.productId===p.id)
-        salesForP.forEach(s=> rows.push({
-          product: p.name,
-          qty: s.qty || s.quantity || 0,
-          unitPrice: p.sale_price || p.salePrice || 0,
-          costPrice: p.cost_price || p.costPrice || 0,
-          totalSale: s.total_sale || s.totalSale || 0,
-          totalProfit: (role==='admin' ? (s.total_profit || s.totalProfit || 0) : null),
-          employee: s.employeeName || emp.name || empId
-        }))
-      })
-      exportProductSalesToExcel(`${empId}_report_local.xlsx`, rows)
-    }catch(err){
-      console.error(err)
-      alert('Erreur lors de l\'export local')
+      const emp = users.find(u => u.id === empId);
+      const empName = emp?.name || 'Employee';
+      const empSales = sales.filter(s => String(s.employee_id) === String(empId));
+      
+      if(empSales.length === 0){
+        alert('Aucune vente enregistrée pour cet employé');
+        return;
+      }
+      
+      // Export avec profit visible pour l'admin
+      const rows = empSales.map(s => {
+        const prod = products.find(p => String(p.id) === String(s.product_id) || String(p.id) === String(s.productId));
+        return {
+          'Date': s.date ? new Date(s.date).toLocaleDateString('fr-FR') : '',
+          'Produit': prod?.name || s.product_id || '',
+          'Quantité': s.qty || s.quantity || 0,
+          'Prix Unitaire': (s.unit_price || s.unitPrice || 0).toFixed(2),
+          'Prix Coût': (prod?.cost_price || 0).toFixed(2),
+          'Total Vente': (s.total_sale || s.totalSale || 0).toFixed(2),
+          'Profit Unitaire': ((s.unit_price || 0) - (prod?.cost_price || 0)).toFixed(2),
+          'Profit Total': (s.total_profit || s.totalProfit || 0).toFixed(2),
+          'Caissier': empName
+        };
+      });
+      
+      const totalSales = rows.reduce((sum, r) => sum + parseFloat(r['Total Vente']), 0);
+      const totalProfit = rows.reduce((sum, r) => sum + parseFloat(r['Profit Total']), 0);
+      
+      const wb = XLSX.utils.book_new();
+      
+      // Feuille détails
+      const detailWs = XLSX.utils.json_to_sheet(rows);
+      XLSX.utils.book_append_sheet(wb, detailWs, 'Détails');
+      
+      // Feuille résumé
+      const summaryWs = XLSX.utils.json_to_sheet([{
+        'Caissier': empName,
+        'Nombre de ventes': rows.length,
+        'Total des ventes': totalSales.toFixed(2),
+        'Total profit': totalProfit.toFixed(2),
+        'Profit moyen par vente': (totalProfit / rows.length).toFixed(2),
+        'Marge %': ((totalProfit / totalSales) * 100).toFixed(2) + '%'
+      }]);
+      XLSX.utils.book_append_sheet(wb, summaryWs, 'Résumé');
+      
+      XLSX.writeFile(wb, `rapport_admin_caissier_${empName}_${new Date().toISOString().split('T')[0]}.xlsx`);
+    }catch(err){ 
+      console.error(err); 
+      alert('Erreur lors de l\'export du rapport') 
+    }
+  }
+
+  function downloadAllSalesReport(){
+    try{
+      if(sales.length === 0){
+        alert('Aucune vente n\'a été enregistrée');
+        return;
+      }
+      exportSalesByEmployee(`rapport_admin_complet_${new Date().toISOString().split('T')[0]}.xlsx`, sales, users)
+    }catch(err){ 
+      console.error(err); 
+      alert('Erreur lors de l\'export du rapport complet') 
     }
   }
 
@@ -115,44 +145,78 @@ export default function Admin({ role, employees, currentUser }){
       </div>
       <aside>
         <h3>Récapitulatif par employé</h3>
+        
+        <div style={{marginBottom:20, padding:'12px', backgroundColor:'#fff4e6', borderRadius:'4px', border:'1px solid #ffd700'}}>
+          <h4 style={{marginTop:0, marginBottom:'10px'}}>📊 Rapport Complet du Système</h4>
+          <button className="btn" onClick={downloadAllSalesReport} style={{width:'100%', marginBottom:'10px'}}>
+            📈 Télécharger Rapport Global
+          </button>
+          <div style={{fontSize:'0.9em', color:'#666'}}>
+            <div>Total des ventes: {sales.length}</div>
+            <div>Montant total: {sales.reduce((a,s)=>a + (s.total_sale||s.totalSale||0),0).toFixed(2)} FCFA</div>
+            <div>Profit total: {sales.reduce((a,s)=>a + (s.total_profit||s.totalProfit||0),0).toFixed(2)} FCFA</div>
+          </div>
+        </div>
+        
         {currentUser && (currentUser.role === 'admin' || currentUser.role === 'manager') && (
-          <div style={{marginTop:12}}>
-            <h4>Utilisateurs</h4>
+          <div style={{marginTop:12, marginBottom:20, padding:'12px', backgroundColor:'#f0f8ff', borderRadius:'4px'}}>
+            <h4 style={{marginTop:0}}>Gestion des utilisateurs</h4>
             {(users || []).map(u=> (
-              <div key={u.id} style={{marginBottom:8}}>
-                <span style={{marginRight:8}}><strong>{u.name}</strong> ({u.email})</span>
-                <select value={u.role} onChange={async e=>{ try{ await assignRole(u.id, e.target.value); await refreshUsers(); setUsers(await getEmployees()); alert('Role mis à jour') }catch(err){ console.error(err); alert('Erreur') } }}>
-                  {currentUser.role === 'admin' && <><option value="admin">admin</option><option value="manager">manager</option></>}
-                  <option value="caissier">caissier</option>
-                  <option value="employee">employee</option>
+              <div key={u.id} style={{marginBottom:10, padding:'8px', backgroundColor:'#fff', border:'1px solid #ddd', borderRadius:'4px'}}>
+                <div style={{marginBottom:'6px'}}>
+                  <strong>{u.name}</strong> <span style={{color:'#888', fontSize:'0.85em'}}>({u.email})</span>
+                </div>
+                <select value={u.role} onChange={async e=>{ 
+                  try{ 
+                    await assignRole(u.id, e.target.value)
+                    await refreshUsers()
+                    setUsers(await getEmployees())
+                    alert('Rôle mis à jour avec succès') 
+                  }catch(err){ 
+                    console.error(err)
+                    alert('Erreur lors de la mise à jour') 
+                  } 
+                }} style={{width:'100%', padding:'6px'}}>
+                  {currentUser.role === 'admin' && <>
+                    <option value="admin">Admin</option>
+                    <option value="manager">Manager</option>
+                  </>}
+                  <option value="caissier">Caissier</option>
+                  <option value="employee">Employé</option>
                 </select>
               </div>
             ))}
           </div>
         )}
-        {(employees || []).map(emp => {
-          const empSales = sales.filter(s => String(s.employee_id) === String(emp.id) || String(s.employeeId) === String(emp.id));
-          const totalQty = empSales.reduce((a, s) => a + (s.qty || s.quantity || 0), 0);
-          const totalAmount = empSales.reduce((a, s) => a + (s.total_sale || s.totalSale || 0), 0);
+        
+        <div style={{borderTop:'2px solid #999', paddingTop:'12px'}}>
+          <h4>👥 Détail par employé</h4>
+          {(employees || []).map(emp => {
+            const empSales = sales.filter(s => String(s.employee_id) === String(emp.id) || String(s.employeeId) === String(emp.id));
+            const totalQty = empSales.reduce((a, s) => a + (s.qty || s.quantity || 0), 0);
+            const totalAmount = empSales.reduce((a, s) => a + (s.total_sale || s.totalSale || 0), 0);
+            const employeeProfit = empSales.reduce((profit, sale) => {
+              const saleProfit = Number(sale.total_profit ?? sale.totalProfit ?? 0)
+              return profit + saleProfit
+            }, 0);
 
-          const employeeProfit = empSales.reduce((profit, sale) => {
-            // Prefer profit stored on the sale itself (more accurate if prices change later)
-            const saleProfit = Number(sale.total_profit ?? sale.totalProfit ?? 0)
-            return profit + saleProfit
-          }, 0);
-
-          return (
-            <div key={emp.id} style={{marginBottom:12}}>
-              <strong>{emp.name}</strong>
-              <div>Articles vendus: {totalQty}</div>
-              <div>Montant à remettre: {totalAmount.toFixed(2)} FCFA</div>
-              <div>Bénéfice généré (Admin): {role === 'admin' ? employeeProfit.toFixed(2) + ' FCFA' : '***'}</div>
-              <div style={{marginTop:6}}>
-                <button className="btn" onClick={()=>downloadEmployeeReport(emp.id)}>Télécharger Excel</button>
+            return totalQty > 0 ? (
+              <div key={emp.id} style={{marginBottom:12, padding:'10px', backgroundColor:'#f9f9f9', border:'1px solid #ddd', borderRadius:'4px', borderLeft:'4px solid #0066cc'}}>
+                <div style={{marginBottom:'8px'}}>
+                  <strong>{emp.name}</strong> <span style={{color:'#888', fontSize:'0.85em'}}>({emp.role})</span>
+                </div>
+                <div style={{fontSize:'0.9em', color:'#555', marginBottom:'8px'}}>
+                  <div>📦 Articles vendus: <strong>{totalQty}</strong></div>
+                  <div>💰 Montant total: <strong>{totalAmount.toFixed(2)} FCFA</strong></div>
+                  <div>📈 Profit généré: <strong>{employeeProfit.toFixed(2)} FCFA</strong></div>
+                </div>
+                <button className="btn" onClick={()=>downloadEmployeeReport(emp.id)} style={{width:'100%', fontSize:'0.9em'}}>
+                  📥 Exporter détails
+                </button>
               </div>
-            </div>
-          )
-        })}
+            ) : null
+          })}
+        </div>
         
         <div style={{marginTop:20, paddingTop:20, borderTop:'1px solid #ccc'}}>
           <h4>📊 Ventes en temps réel</h4>

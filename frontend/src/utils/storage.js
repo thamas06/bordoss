@@ -206,7 +206,9 @@ export async function getSales() {
       const res = await authFetch('/api/sales')
       if (res.ok) {
         const data = await res.json()
-        return data.map(normalizeSale)
+        const normalized = data.map(normalizeSale)
+        // Enrich with employee names from API data
+        return normalized.map(sale => enrichSaleWithEmployeeName(sale))
       }
     } catch (err) {
       console.warn('API /sales failed, falling back to localStorage', err)
@@ -214,8 +216,25 @@ export async function getSales() {
   }
 
   const s = localStorage.getItem('sales');
-  // Normalize data to handle older property names
-  return (s ? JSON.parse(s) : []).map(normalizeSale);
+  // Normalize data to handle older property names and enrich with employee names
+  const sales = (s ? JSON.parse(s) : []).map(normalizeSale);
+  const employees = await getEmployees();
+  
+  return sales.map(sale => {
+    if (!sale.employeeName && sale.employee_id) {
+      const emp = employees.find(e => String(e.id) === String(sale.employee_id));
+      return { ...sale, employeeName: emp ? emp.name : 'Non assigné' };
+    }
+    return sale;
+  });
+}
+
+function enrichSaleWithEmployeeName(sale) {
+  // If employeeName is not present but employee_id is, try to reconstruct it
+  if (!sale.employeeName && sale.employee_id) {
+    return { ...sale, employeeName: `Employee #${sale.employee_id}` };
+  }
+  return sale;
 }
 
 export async function saveSale(sale) {
