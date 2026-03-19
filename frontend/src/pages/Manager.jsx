@@ -39,18 +39,18 @@ export default function Manager({ role, employees, currentUser }){
       const rows = empSales.map(s => {
         const prod = products.find(p => String(p.id) === String(s.product_id) || String(p.id) === String(s.productId));
         return {
-          'Date': s.date ? new Date(s.date).toLocaleDateString('fr-FR') : '',
+          'Date de Vente': s.date ? new Date(s.date).toLocaleString('fr-FR') : '',
+          'Caissier': empName,
           'Produit': prod?.name || s.product_id || '',
           'Quantité': s.qty || s.quantity || 0,
-          'Prix Unitaire': (s.unit_price || s.unitPrice || 0).toFixed(2),
-          'Total Vente': (s.total_sale || s.totalSale || 0).toFixed(2),
-          'Profit Total': (s.total_profit || s.totalProfit || 0).toFixed(2),
-          'Caissier': empName
+          'Prix Unitaire (FCFA)': (s.unit_price || s.unitPrice || 0).toFixed(2),
+          'Total Vente (FCFA)': (s.total_sale || s.totalSale || 0).toFixed(2),
+          'Profit Vente (FCFA)': (s.total_profit || s.totalProfit || 0).toFixed(2)
         };
       });
       
-      const totalSales = rows.reduce((sum, r) => sum + parseFloat(r['Total Vente']), 0);
-      const totalProfit = rows.reduce((sum, r) => sum + parseFloat(r['Profit Total']), 0);
+      const totalSales = rows.reduce((sum, r) => sum + parseFloat(r['Total Vente (FCFA)']), 0);
+      const totalProfit = rows.reduce((sum, r) => sum + parseFloat(r['Profit Vente (FCFA)']), 0);
       
       const wb = XLSX.utils.book_new();
       
@@ -62,9 +62,10 @@ export default function Manager({ role, employees, currentUser }){
       const summaryWs = XLSX.utils.json_to_sheet([{
         'Caissier': empName,
         'Nombre de ventes': rows.length,
-        'Total des ventes': totalSales.toFixed(2),
-        'Total profit': totalProfit.toFixed(2),
-        'Profit moyen par vente': (totalProfit / rows.length).toFixed(2)
+        'Total des ventes (FCFA)': totalSales.toFixed(2),
+        'Total profit (FCFA)': totalProfit.toFixed(2),
+        'Profit moyen par vente (FCFA)': (totalProfit / rows.length).toFixed(2),
+        'Période': `Du ${new Date().toLocaleDateString('fr-FR')} au ${new Date().toLocaleDateString('fr-FR')}`
       }]);
       XLSX.utils.book_append_sheet(wb, summaryWs, 'Résumé');
       
