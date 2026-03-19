@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>API Test</title>
+    <style>
+        body { font-family: Arial; margin: 20px; }
+        .status { padding: 10px; border-radius: 5px; margin: 10px 0; }
+        .ok { background: #d4edda; color: #155724; }
+        .error { background: #f8d7da; color: #721c24; }
+        pre { background: #f5f5f5; padding: 10px; overflow-x: auto; }
+    </style>
+</head>
+<body>
+    <h1>🔍 Test d'API - Diagnostic</h1>
+    
+    <h2>1. Vérification du serveur Laravel</h2>
+    <div id="server-status" class="status"></div>
+    
+    <h2>2. Vérification du proxy Vite</h2>
+    <p id="proxy-status" class="status"></p>
+    
+    <h2>3. Test d'inscription</h2>
+    <button onclick="testRegister()">Tester l'inscription</button>
+    <div id="register-result" class="status"></div>
+    
+    <h2>4. Logs détails</h2>
+    <pre id="logs"></pre>
+
+    <script>
+        const logs = []
+        
+        function log(msg) {
+            logs.push(`[${new Date().toLocaleTimeString()}] ${msg}`)
+            document.getElementById('logs').textContent = logs.join('\n')
+        }
+
+        // Test 1: Check server
+        async function checkServer() {
+            try {
+                log('🔍 Vérification du serveur Laravel...')
+                const res = await fetch('http://localhost:8000/api/user', {
+                    headers: { 'Authorization': 'Bearer dummy' }
+                })
+                log(`✓ Serveur répond: ${res.status} ${res.statusText}`)
+                log(`Content-Type: ${res.headers.get('content-type')}`)
+                
+                const text = await res.text()
+                log(`Response length: ${text.length} caractères`)
+                
+                if (text.startsWith('{')) {
+                    try {
+                        const json = JSON.parse(text)
+                        log(`✓ Réponse JSON valide`)
+                    } catch(e) {
+                        log(`❌ JSON invalide: ${text.substring(0, 200)}`)
+                    }
+                } else {
+                    log(`❌ Pas du JSON, commence par: ${text.substring(0, 100)}`)
+                }
+                
+                document.getElementById('server-status').innerHTML = '<span class="ok">✓ Serveur OK</span>'
+            } catch(e) {
+                log(`✗ Erreur: ${e.message}`)
+                document.getElementById('server-status').innerHTML = '<span class="error">✗ Serveur inaccessible</span>'
+            }
+        }
+
+        // Test 2: Check proxy
+        async function checkProxy() {
+            try {
+                log('🔍 Vérification du proxy Vite...')
+                const res = await fetch('/api/user', {
+                    headers: { 'Authorization': 'Bearer dummy' }
+                })
+                log(`✓ Proxy répond: ${res.status}`)
+                document.getElementById('proxy-status').innerHTML = '<span class="ok">✓ Proxy OK (routes vers localhost:8000)</span>'
+            } catch(e) {
+                log(`✗ Erreur proxy: ${e.message}`)
+                document.getElementById('proxy-status').innerHTML = '<span class="error">✗ Proxy échoue</span>'
+            }
+        }
+
+        // Test 3: Register
+        async function testRegister() {
+            const email = `test${Date.now()}@example.com`
+            const name = 'Test User'
+            const password = 'password123'
+            
+            log(`📝 Test d'inscription avec ${email}`)
+            
+            try {
+                const res = await fetch('/api/register', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        name,
+                        email,
+                        password,
+                        password_confirmation: password
+                    })
+                })
+                
+                log(`Response status: ${res.status} ${res.statusText}`)
+                log(`Content-Type: ${res.headers.get('content-type')}`)
+                
+                const data = await res.json()
+                log(`✓ JSON parsing OK`)
+                
+                if(res.ok) {
+                    log(`✓ Inscription réussie!`)
+                    log(`Token: ${data.token?.substring(0, 20)}...`)
+                    document.getElementById('register-result').innerHTML = '<span class="ok">✓ Inscription OK</span>'
+                } else {
+                    log(`✗ Erreur: ${data.message}`)
+                    if(data.errors) log(`Erreurs: ${JSON.stringify(data.errors)}`)
+                    document.getElementById('register-result').innerHTML = `<span class="error">✗ ${data.message}</span>`
+                }
+            } catch(e) {
+                log(`✗ Erreur: ${e.message}`)
+                document.getElementById('register-result').innerHTML = `<span class="error">✗ ${e.message}</span>`
+            }
+        }
+
+        // Run all tests on load
+        window.addEventListener('load', () => {
+            checkServer()
+            checkProxy()
+        })
+    </script>
+</body>
+</html>

@@ -9,6 +9,7 @@ export default function Manager({ role, employees, currentUser }){
   const [products, setProducts] = useState([])
   const [sales, setSales] = useState([])
   const [users, setUsers] = useState([])
+  const [showForm, setShowForm] = useState(false)
 
   useEffect(()=>{
     async function load(){
@@ -49,10 +50,30 @@ export default function Manager({ role, employees, currentUser }){
     }catch(err){ console.error(err); alert('Erreur lors de l\'export local') }
   }
 
+  if (!currentUser) {
+    return <div>Vous devez être connecté pour accéder à la page manager.</div>
+  }
+
+  if (currentUser.role !== 'manager' && currentUser.role !== 'admin') {
+    return <div>Vous n'avez pas accès à cette page.</div>
+  }
+
   return (
     <div className="grid">
       <div>
-        <ProductForm employees={employees} onSaved={refresh} role={role} />
+        {!showForm && (
+          <div style={{marginBottom: 20}}>
+            <button className="btn" onClick={() => setShowForm(true)}>Ajouter un produit</button>
+          </div>
+        )}
+        {showForm && (
+          <div>
+            <div style={{marginBottom: 10}}>
+              <button className="btn" onClick={() => setShowForm(false)}>Annuler</button>
+            </div>
+            <ProductForm employees={employees} onSaved={() => { setShowForm(false); refresh(); }} role={role} />
+          </div>
+        )}
         <ProductList products={products} onSelect={()=>{}} role={role} employees={employees} />
       </div>
       <aside>
@@ -71,7 +92,7 @@ export default function Manager({ role, employees, currentUser }){
             ))}
           </div>
         )}
-        {(employees || []).map(emp=>{
+        {(employees || []).filter(emp => emp.role === 'employee' || emp.role === 'caissier').map(emp=>{
           const prods = products.filter(p=>p.declared_for_user_id===emp.id || p.employeeId===emp.id)
           const totalProfit = prods.reduce((acc,p)=>{
             const salesForP = sales.filter(s=>s.product_id===p.id || s.productId===p.id)

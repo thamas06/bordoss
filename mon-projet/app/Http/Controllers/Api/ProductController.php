@@ -35,7 +35,7 @@ class ProductController extends Controller
     public function store(Request $request)
     {
         $user = $request->user();
-        if(!in_array($user->role, ['admin','manager'])){
+        if(!in_array($user->role, ['admin','manager','caissier'])){
             return response()->json(['message'=>'Forbidden'], 403);
         }
 
@@ -94,6 +94,34 @@ class ProductController extends Controller
                 'declared_for_user_id' => $data['declared_for_user_id'] ?? null,
             ]);
             return response()->json($new, 201);
+        }
+
+        // caissier: can only create products for themselves
+        if($user->role === 'caissier'){
+            $data = $request->validate([
+                'name' => 'required|string',
+                'sale_price' => 'numeric',
+                'initial_stock' => 'integer|min:0',
+            ]);
+
+            $salePrice = $data['sale_price'] ?? 0;
+            $initialStock = $data['initial_stock'] ?? 0;
+            $currentStock = $initialStock;
+
+            $product = Product::create([
+                'name' => $data['name'],
+                'purchase_price' => 0,
+                'cost_price' => 0,
+                'sale_price' => $salePrice,
+                'profit' => $salePrice,
+                'initial_stock' => $initialStock,
+                'stock' => $currentStock,
+                'total_initial_sale_price' => $initialStock * $salePrice,
+                'total_current_sale_price' => $currentStock * $salePrice,
+                'declared_by_user_id' => $user->id,
+                'declared_for_user_id' => $user->id, // Caissier crée pour lui-même
+            ]);
+            return response()->json($product, 201);
         }
     }
 

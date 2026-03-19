@@ -11,6 +11,15 @@ export default function Admin({ role, employees, currentUser }){
   const [users, setUsers] = useState([])
   const [editingProduct, setEditingProduct] = useState(null)
 
+  if (!currentUser) {
+    return <div>Vous devez être connecté pour accéder à l'espace admin.</div>
+  }
+
+  if (currentUser.role !== 'admin') {
+    return <div>Accès réservé aux administrateurs. Connectez-vous avec un compte administrateur.</div>
+  }
+  const [showForm, setShowForm] = useState(false)
+
   useEffect(()=>{
     async function load(){
       setProducts(await getProducts())
@@ -62,7 +71,15 @@ export default function Admin({ role, employees, currentUser }){
       const rows = []
       prodForEmp.forEach(p=>{
         const salesForP = sales.filter(s=>s.product_id===p.id || s.productId===p.id)
-        salesForP.forEach(s=> rows.push({ product: p.name, qty: s.qty || s.quantity || 0, totalSale: s.total_sale || s.totalSale || 0, totalProfit: (role==='admin' ? (s.total_profit || s.totalProfit || 0) : null), employee: s.employeeName || emp.name || empId }))
+        salesForP.forEach(s=> rows.push({
+          product: p.name,
+          qty: s.qty || s.quantity || 0,
+          unitPrice: p.sale_price || p.salePrice || 0,
+          costPrice: p.cost_price || p.costPrice || 0,
+          totalSale: s.total_sale || s.totalSale || 0,
+          totalProfit: (role==='admin' ? (s.total_profit || s.totalProfit || 0) : null),
+          employee: s.employeeName || emp.name || empId
+        }))
       })
       exportProductSalesToExcel(`${empId}_report_local.xlsx`, rows)
     }catch(err){
@@ -74,15 +91,27 @@ export default function Admin({ role, employees, currentUser }){
   return (
     <div className="grid">
       <div>
-        {editingProduct ? (
-          <ProductForm
-            productToEdit={editingProduct}
-            employees={employees}
-            onSaved={() => { setEditingProduct(null); refresh(); }}
-            role={role}
-          />
-        ) : <ProductForm employees={employees} onSaved={refresh} role={role} />}
-        <ProductList products={products} onEdit={setEditingProduct} onDelete={handleDelete} role={role} employees={employees} />
+        {!editingProduct && !showForm && (
+          <div style={{marginBottom: 20}}>
+            <button className="btn" onClick={() => setShowForm(true)}>Ajouter un produit</button>
+          </div>
+        )}
+        {(editingProduct || showForm) && (
+          <div>
+            <div style={{marginBottom: 10}}>
+              <button className="btn" onClick={() => { setShowForm(false); setEditingProduct(null); }}>Annuler</button>
+            </div>
+            {editingProduct ? (
+              <ProductForm
+                productToEdit={editingProduct}
+                employees={employees}
+                onSaved={() => { setEditingProduct(null); setShowForm(false); refresh(); }}
+                role={role}
+              />
+            ) : <ProductForm employees={employees} onSaved={() => { setShowForm(false); refresh(); }} role={role} />}
+          </div>
+        )}
+        <ProductList products={products} onEdit={(product) => { setEditingProduct(product); setShowForm(true); }} onDelete={handleDelete} role={role} employees={employees} />
       </div>
       <aside>
         <h3>Récapitulatif par employé</h3>
@@ -93,8 +122,7 @@ export default function Admin({ role, employees, currentUser }){
               <div key={u.id} style={{marginBottom:8}}>
                 <span style={{marginRight:8}}><strong>{u.name}</strong> ({u.email})</span>
                 <select value={u.role} onChange={async e=>{ try{ await assignRole(u.id, e.target.value); await refreshUsers(); setUsers(await getEmployees()); alert('Role mis à jour') }catch(err){ console.error(err); alert('Erreur') } }}>
-                  {currentUser.role === 'admin' && <option value="admin">admin</option>}
-                  <option value="manager">manager</option>
+                  {currentUser.role === 'admin' && <><option value="admin">admin</option><option value="manager">manager</option></>}
                   <option value="caissier">caissier</option>
                   <option value="employee">employee</option>
                 </select>
@@ -108,10 +136,9 @@ export default function Admin({ role, employees, currentUser }){
           const totalAmount = empSales.reduce((a, s) => a + (s.total_sale || s.totalSale || 0), 0);
 
           const employeeProfit = empSales.reduce((profit, sale) => {
-            const product = products.find(p => String(p.id) === String(sale.product_id));
-            if (!product) return profit;
-            const unitProfit = (product.sale_price || 0) - (product.cost_price || 0);
-            return profit + (unitProfit * (sale.qty || 0));
+            // Prefer profit stored on the sale itself (more accurate if prices change later)
+            const saleProfit = Number(sale.total_profit ?? sale.totalProfit ?? 0)
+            return profit + saleProfit
           }, 0);
 
           return (
@@ -133,10 +160,12 @@ export default function Admin({ role, employees, currentUser }){
           <ul style={{listStyle:'none', padding:0}}>
             {sales.slice().reverse().slice(0,15).map(s=>{
               const prod = products.find(p=>String(p.id)===String(s.product_id) || String(p.id)===String(s.productId))
+              const saleDate = s.date ? new Date(s.date).toLocaleString() : null
               return (
                 <li key={s.id} style={{marginBottom:10, padding:8, backgroundColor:'#f5f5f5', borderRadius:4}}>
                   <strong>{prod?.name || s.productId || s.product_id}</strong>
                   <div style={{fontSize:'0.9em', color:'#666'}}>
+                    {saleDate && <span>{saleDate} — </span>}
                     Quantité: {s.qty || s.quantity} | Total: {(s.total_sale || s.totalSale || 0).toFixed(2)} | Vendeur: {s.employeeName || 'N/A'}
                   </div>
                 </li>

@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Simple API Test</title>
+    <style>
+        body { 
+            font-family: Consolas, monospace; 
+            margin: 20px; 
+            background: #1e1e1e;
+            color: #d4d4d4;
+        }
+        .test { margin: 20px 0; padding: 10px; border-left: 3px solid #0e639c; }
+        .ok { border-left-color: #138022; }
+        .error { border-left-color: #f14c4c; }
+        .warning { border-left-color: #dcdcaa; }
+        pre { 
+            background: #252526; 
+            padding: 10px; 
+            overflow-x: auto;
+            border-radius: 3px;
+        }
+        button { 
+            padding: 8px 15px; 
+            background: #0e639c; 
+            color: white; 
+            border: none; 
+            cursor: pointer;
+            border-radius: 3px;
+        }
+        button:hover { background: #1177bb; }
+    </style>
+</head>
+<body>
+    <h1>🔧 Test API Basique</h1>
+    
+    <button onclick="testBackend()">Test Backend</button>
+    <button onclick="testRegisterDirect()">Test Register (Direct)</button>
+    <button onclick="testRegisterViaProxy()">Test Register (Proxy)</button>
+    <button onclick="cleanup()">🧹 Nettoyer les logs</button>
+    
+    <div id="status"></div>
+
+    <script>
+        function log(type, title, msg) {
+            const status = document.getElementById('status')
+            const div = document.createElement('div')
+            div.className = `test ${type}`
+            div.innerHTML = `<strong>${title}</strong><pre>${escapeHtml(msg)}</pre>`
+            status.appendChild(div)
+        }
+
+        function escapeHtml(text) {
+            const map = {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;'}
+            return text.replace(/[&<>"']/g, m => map[m])
+        }
+
+        async function testBackend() {
+            log('warning', '⏳ Test Backend Direct...', 'Envoi de la requête à http://localhost:8000/api/user')
+            
+            try {
+                const res = await fetch('http://localhost:8000/api/user', {
+                    method: 'GET',
+                    headers: { 'Authorization': 'Bearer test123' }
+                })
+                
+                log('warning', '📊 Status & Headers', `Status: ${res.status}\nContent-Type: ${res.headers.get('content-type')}`)
+                
+                const text = await res.text()
+                log('ok' , '📥 Réponse brute', `${text.substring(0, 500)}${text.length > 500 ? '...' : ''}`)
+                
+                if (text.startsWith('{')) {
+                    try {
+                        JSON.parse(text)
+                        log('ok', '✓ Réponse', 'JSON valide! ✅')
+                    } catch(e) {
+                        log('error', '❌ Erreur JSON', e.message)
+                    }
+                } else {
+                    log('error', '❌ Pas du JSON', 'La réponse n\'est pas du JSON (probablement du HTML d\'erreur)')
+                }
+            } catch(e) {
+                log('error', '❌ Erreur Requête', e.message)
+            }
+        }
+
+        async function testRegisterDirect() {
+            log('warning', '⏳ Test Register Direct...', 'Envoi à http://localhost:8000/api/register')
+            
+            const data = {
+                name: 'TestUser',
+                email: `test${Date.now()}@example.com`,
+                password: 'password123',
+                password_confirmation: 'password123'
+            }
+            
+            try {
+                const res = await fetch('http://localhost:8000/api/register', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(data)
+                })
+                
+                log('warning', '📊 Response', `Status: ${res.status}\nContent-Type: ${res.headers.get('content-type')}`)
+                
+                const text = await res.text()
+                log('warning', '📥 Réponse brute', text.substring(0, 500))
+                
+                if (text.startsWith('{')) {
+                    const json = JSON.parse(text)
+                    if (res.ok) {
+                        log('ok', '✓ Inscription réussie', JSON.stringify(json, null, 2).substring(0, 300))
+                    } else {
+                        log('error', '❌ Erreur API', JSON.stringify(json, null, 2))
+                    }
+                } else {
+                    log('error', '❌ Pas du JSON', 'La réponse n\'est pas du JSON')
+                }
+            } catch(e) {
+                log('error', '❌ Erreur', e.message)
+            }
+        }
+
+        async function testRegisterViaProxy() {
+            log('warning', '⏳ Test Register via Proxy...', 'Envoi à /api/register (proxy vers localhost:8000)')
+            
+            const data = {
+                name: 'TestUser',
+                email: `test${Date.now()}@example.com`,
+                password: 'password123',
+                password_confirmation: 'password123'
+            }
+            
+            try {
+                const res = await fetch('/api/register', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(data)
+                })
+                
+                log('warning', '📊 Response', `Status: ${res.status}\nContent-Type: ${res.headers.get('content-type')}`)
+                
+                const text = await res.text()
+                log('warning', '📥 Réponse brute', text.substring(0, 500))
+                
+                if (text.startsWith('{')) {
+                    const json = JSON.parse(text)
+                    if (res.ok) {
+                        log('ok', '✓ Inscription réussie via proxy', JSON.stringify(json, null, 2).substring(0, 300))
+                    } else {
+                        log('error', '❌ Erreur API', JSON.stringify(json, null, 2))
+                    }
+                } else {
+                    log('error', '❌ Pas du JSON', 'La réponse n\'est pas du JSON')
+                }
+            } catch(e) {
+                log('error', '❌ Erreur', e.message)
+            }
+        }
+
+        function cleanup() {
+            document.getElementById('status').innerHTML = ''
+            log('ok', '🧹 Logs nettoyés', 'Prêt pour un nouveau test')
+        }
+
+        // Auto test on load
+        window.addEventListener('load', () => {
+            log('ok', '✓ Page chargée', 'Cliquez sur un bouton pour tester')
+        })
+    </script>
+</body>
+</html>
