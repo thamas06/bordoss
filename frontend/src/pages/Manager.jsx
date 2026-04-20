@@ -5,7 +5,7 @@ import { getProducts, getSales, getEmployees } from '../utils/storage'
 import { assignRole } from '../utils/api'
 import { exportProductSalesToExcel } from '../utils/exportExcel'
 
-export default function Manager({ role, employees, currentUser }){
+export default function Manager({ role, employees, currentUser, onLogout }){
   const [products, setProducts] = useState([])
   const [sales, setSales] = useState([])
   const [users, setUsers] = useState([])
@@ -50,45 +50,131 @@ export default function Manager({ role, employees, currentUser }){
   }
 
   return (
-    <div className="grid">
-      <div>
-        <ProductForm employees={employees} onSaved={refresh} role={role} />
-        <ProductList products={products} onSelect={()=>{}} role={role} employees={employees} />
+    <div className="space-y-8">
+      {/* Header */}
+      <div className="flex justify-between items-end">
+        <div>
+          <h2 className="text-3xl font-bold text-on-background font-headline">
+            Tableau de bord - Manager
+          </h2>
+          <p className="text-on-primary-container mt-2">
+            Gestion des ventes et des employés
+          </p>
+        </div>
+        <button
+          onClick={onLogout}
+          className="btn-secondary"
+        >
+          Déconnexion
+        </button>
       </div>
-      <aside>
-        <h3>Récapitulatif par employé</h3>
-        {currentUser && currentUser.role === 'manager' && (
-          <div style={{marginTop:12}}>
-            <h4>Utilisateurs (assigner rôles)</h4>
-            {users.map(u=> (
-              <div key={u.id} style={{marginBottom:8}}>
-                <span style={{marginRight:8}}><strong>{u.name}</strong> ({u.email})</span>
-                <select value={u.role} onChange={async e=>{ try{ await assignRole(u.id, e.target.value); await refreshUsers(); setUsers(await getEmployees()); alert('Role mis à jour') }catch(err){ console.error(err); alert('Erreur') } }}>
-                  <option value="caissier">caissier</option>
-                  <option value="employee">employee</option>
-                </select>
-              </div>
-            ))}
-          </div>
-        )}
-        {employees.map(emp=>{
-          const prods = products.filter(p=>p.declared_for_user_id===emp.id || p.employeeId===emp.id)
-          const totalProfit = prods.reduce((acc,p)=>{
-            const salesForP = sales.filter(s=>s.product_id===p.id || s.productId===p.id)
-            return acc + salesForP.reduce((a,s)=>a + (s.total_profit||s.totalProfit||0),0)
-          },0)
-          return (
-            <div key={emp.id} style={{marginBottom:12}}>
-              <strong>{emp.name}</strong>
-              <div>Produits déclarés: {prods.length}</div>
-              <div>Gains (non visible au manager): ****</div>
-              <div style={{marginTop:6}}>
-                <button className="btn" onClick={()=>downloadEmployeeReport(emp.id)}>Télécharger Excel</button>
-              </div>
+
+      {/* Section produits */}
+      <div className="card">
+        <h3 className="text-xl font-bold font-headline mb-6">Gestion des produits</h3>
+        <ProductForm employees={employees} onSaved={refresh} role={role} />
+        <div className="mt-6">
+          <ProductList products={products} onSelect={()=>{}} role={role} employees={employees} />
+        </div>
+      </div>
+
+      {/* Deux colonnes: Employés et Ventes */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+        {/* Gestion des utilisateurs */}
+        <div className="card">
+          <h3 className="text-xl font-bold font-headline mb-6">Utilisateurs</h3>
+          {currentUser && (currentUser.role === 'admin' || currentUser.role === 'manager') && (
+            <div className="space-y-3">
+              {users.map(u=> (
+                <div key={u.id} className="flex items-center justify-between p-4 bg-surface-container-high rounded-xl">
+                  <div>
+                    <p className="font-headline font-bold text-on-background">{u.name}</p>
+                    <p className="text-xs text-on-primary-container">{u.email}</p>
+                  </div>
+                  <select
+                    value={u.role}
+                    onChange={async e=>{
+                      try{
+                        await assignRole(u.id, e.target.value)
+                        await refreshUsers()
+                        setUsers(await getEmployees())
+                      }catch(err){
+                        console.error(err)
+                        alert('Erreur lors de la mise à jour')
+                      }
+                    }}
+                    className="bg-surface-container-lowest text-on-background px-3 py-2 rounded-lg border-none outline-none text-sm"
+                  >
+                    <option value="caissier">Caissier</option>
+                    <option value="employee">Employé</option>
+                  </select>
+                </div>
+              ))}
             </div>
-          )
-        })}
-      </aside>
+          )}
+        </div>
+
+        {/* Performance par employé */}
+        <div className="card">
+          <h3 className="text-xl font-bold font-headline mb-6">Récapitulatif par employé</h3>
+          <div className="space-y-4">
+            {employees.map(emp=>{
+              const prods = products.filter(p=>p.declared_for_user_id===emp.id || p.employeeId===emp.id)
+              const empSales = sales.filter(s=>String(s.employee_id)===String(emp.id) || String(s.employeeId)===String(emp.id))
+              const empTotalQty = empSales.reduce((a,s)=>a + (s.qty||s.quantity||0),0)
+              const empTotalAmount = empSales.reduce((a,s)=>a + (s.total_sale||s.totalSale||0),0)
+              return (
+                <div key={emp.id} className="p-4 bg-surface-container-high rounded-xl">
+                  <div className="flex justify-between items-start mb-3">
+                    <div>
+                      <p className="font-headline font-bold text-on-background">{emp.name}</p>
+                      <p className="text-xs text-on-primary-container">{emp.email}</p>
+                    </div>
+                    <button
+                      onClick={()=>downloadEmployeeReport(emp.id)}
+                      className="px-3 py-1 bg-secondary text-on-secondary text-xs font-bold rounded-full hover:opacity-90 transition-opacity"
+                    >
+                      Excel
+                    </button>
+                  </div>
+                  <div className="flex gap-4 text-sm">
+                    <span className="text-on-primary-container">{prods.length} produits</span>
+                    <span className="text-on-primary-container">{empTotalQty} ventes</span>
+                    <span className="text-secondary font-bold">{empTotalAmount.toFixed(0)} FCFA</span>
+                  </div>
+                  <p className="text-xs text-on-surface-variant mt-2">Gains: *** (non visible)</p>
+                </div>
+              )
+            })}
+          </div>
+        </div>
+      </div>
+
+      {/* Totaux par produit */}
+      <div className="card">
+        <h3 className="text-xl font-bold font-headline mb-6">Totaux par produit</h3>
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          {products.map(p=>{
+            const pSales = sales.filter(s=>String(s.product_id)===String(p.id) || String(s.productId)===String(p.id))
+            const qty = pSales.reduce((a,s)=>a + (s.qty||s.quantity||0),0)
+            const amt = pSales.reduce((a,s)=>a + (s.total_sale||s.totalSale||0),0)
+            return (
+              <div key={p.id} className="p-4 bg-surface-container-high rounded-xl">
+                <div className="flex justify-between items-center">
+                  <div>
+                    <p className="font-headline font-bold text-on-background">{p.name}</p>
+                    <p className="text-xs text-on-primary-container">Prix: {p.price} FCFA</p>
+                  </div>
+                  <div className="text-right">
+                    <p className="text-tertiary font-bold">{qty} unités</p>
+                    <p className="text-xs text-on-primary-container">{amt.toFixed(0)} FCFA</p>
+                  </div>
+                </div>
+              </div>
+            )
+          })}
+        </div>
+      </div>
     </div>
   )
 }

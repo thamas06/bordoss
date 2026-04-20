@@ -67,51 +67,166 @@ export default function ProductForm({ employees, onSaved, role }){
     }
   }
 
+  const selectedProduct = existingProducts.find(p => String(p.id) === String(selectedProductId))
+
   return (
-    <form onSubmit={handleSubmit} className="product">
-      <h3>{role === 'admin' ? 'Créer produit' : 'Déclarer produit (manager)'}</h3>
-      <label>Nom</label>
-      {role === 'admin' ? (
-        <input value={name} onChange={e=>setName(e.target.value)} required />
-      ) : (
-        <select value={selectedProductId} onChange={e=>setSelectedProductId(e.target.value)} required>
-          <option value="">-- choisissez un produit existant --</option>
-          {existingProducts.map(p=> <option key={p.id} value={p.id}>{p.name} — PV: {p.salePrice || p.sale_price}</option>)}
-        </select>
-      )}
+    <div className="card">
+      <h3 className="text-xl font-bold font-headline mb-6">
+        {role === 'admin' ? 'Créer un produit' : 'Déclarer une vente'}
+      </h3>
 
-      {role === 'admin' && (
-        <>
-          <label>Prix d'achat</label>
-          <input type="number" value={purchasePrice} onChange={e=>setPurchasePrice(e.target.value)} />
-          <label>Prix de revient</label>
-          <input type="number" value={costPrice} onChange={e=>setCostPrice(e.target.value)} />
-          <label>Prix de vente</label>
-          <input type="number" value={salePrice} onChange={e=>setSalePrice(e.target.value)} />
-          <label>Stock initial</label>
-          <input type="number" value={stock} min={0} onChange={e=>setStock(e.target.value)} />
-        </>
-      )}
+      <form onSubmit={handleSubmit} className="space-y-5">
+        {/* Nom du produit */}
+        <div>
+          <label className="block text-sm font-semibold text-on-surface-variant mb-2">
+            {role === 'admin' ? 'Nom du produit' : 'Sélectionner un produit'}
+          </label>
+          {role === 'admin' ? (
+            <input
+              type="text"
+              value={name}
+              onChange={e=>setName(e.target.value)}
+              className="input-field"
+              placeholder="Ex: Château Margaux 2015"
+              required
+            />
+          ) : (
+            <select
+              value={selectedProductId}
+              onChange={e=>setSelectedProductId(e.target.value)}
+              className="input-field"
+              required
+            >
+              <option value="">-- Choisir un produit --</option>
+              {existingProducts.map(p=> (
+                <option key={p.id} value={p.id}>
+                  {p.name} — {p.salePrice || p.sale_price} FCFA
+                </option>
+              ))}
+            </select>
+          )}
+        </div>
 
-      {role !== 'admin' && (
-        <>
-          <label>Quantité déclarée</label>
-          <input type="number" value={selectedQty} min={1} onChange={e=>setSelectedQty(e.target.value)} />
-          <div style={{marginTop:8}}>Prix de vente affiché: {(existingProducts.find(x=>String(x.id)===String(selectedProductId))||{}).salePrice || (existingProducts.find(x=>String(x.id)===String(selectedProductId))||{}).sale_price || '—'}</div>
-        </>
-      )}
+        {/* Champs admin uniquement */}
+        {role === 'admin' && (
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <label className="block text-sm font-semibold text-on-surface-variant mb-2">
+                Prix d'achat
+              </label>
+              <input
+                type="number"
+                value={purchasePrice}
+                onChange={e=>setPurchasePrice(e.target.value)}
+                className="input-field"
+                min={0}
+                required
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-semibold text-on-surface-variant mb-2">
+                Prix de revient
+              </label>
+              <input
+                type="number"
+                value={costPrice}
+                onChange={e=>setCostPrice(e.target.value)}
+                className="input-field"
+                min={0}
+                required
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-semibold text-on-surface-variant mb-2">
+                Prix de vente
+              </label>
+              <input
+                type="number"
+                value={salePrice}
+                onChange={e=>setSalePrice(e.target.value)}
+                className="input-field"
+                min={0}
+                required
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-semibold text-on-surface-variant mb-2">
+                Stock initial
+              </label>
+              <input
+                type="number"
+                value={stock}
+                onChange={e=>setStock(e.target.value)}
+                className="input-field"
+                min={0}
+                required
+              />
+            </div>
+          </div>
+        )}
 
-      <label>Associer à un employé (optionnel)</label>
-      <select value={employeeId} onChange={e=>setEmployeeId(e.target.value)}>
-        <option value="">-- aucun --</option>
-        {employees.map(emp=> <option key={emp.id} value={emp.id}>{emp.name}</option>)}
-      </select>
+        {/* Champs quantité pour non-admin */}
+        {role !== 'admin' && (
+          <div>
+            <label className="block text-sm font-semibold text-on-surface-variant mb-2">
+              Quantité vendue
+            </label>
+            <input
+              type="number"
+              value={selectedQty}
+              onChange={e=>setSelectedQty(e.target.value)}
+              className="input-field"
+              min={1}
+              required
+            />
+            {selectedProduct && (
+              <p className="text-xs text-on-primary-container mt-2">
+                Prix unitaire: <span className="font-bold text-secondary">{selectedProduct.salePrice || selectedProduct.sale_price} FCFA</span>
+              </p>
+            )}
+          </div>
+        )}
 
-      {role === 'admin' && <div style={{marginTop:8}}>Bénéfice attendu: {profit}</div>}
+        {/* Employé associé */}
+        <div>
+          <label className="block text-sm font-semibold text-on-surface-variant mb-2">
+            Associer à un employé (optionnel)
+          </label>
+          <select
+            value={employeeId}
+            onChange={e=>setEmployeeId(e.target.value)}
+            className="input-field"
+          >
+            <option value="">-- Aucun --</option>
+            {employees.map(emp=> (
+              <option key={emp.id} value={emp.id}>{emp.name}</option>
+            ))}
+          </select>
+        </div>
 
-      <div style={{marginTop:8}}>
-        <button className="btn">{role === 'admin' ? 'Créer' : 'Déclarer'}</button>
-      </div>
-    </form>
+        {/* Profit (admin seulement) */}
+        {role === 'admin' && (
+          <div className="p-4 bg-surface-container-high rounded-xl">
+            <p className="text-sm text-on-surface-variant">
+              Bénéfice unitaire attendu:{' '}
+              <span className="text-2xl font-bold text-secondary font-headline ml-2">
+                {profit.toFixed(0)} FCFA
+              </span>
+            </p>
+          </div>
+        )}
+
+        {/* Bouton soumission */}
+        <button
+          type="submit"
+          className="w-full btn-primary flex justify-center items-center gap-2"
+        >
+          <span className="material-symbols-outlined">
+            {role === 'admin' ? 'add' : 'point_of_sale'}
+          </span>
+          {role === 'admin' ? 'Créer le produit' : 'Enregistrer la vente'}
+        </button>
+      </form>
+    </div>
   )
 }
