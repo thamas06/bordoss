@@ -72,6 +72,23 @@ export async function saveProduct(p){
   return p
 }
 
+export async function deleteProduct(productId){
+  const token = api.getToken()
+  if(token){
+    const res = await api.authFetch(`/api/products/${productId}`, { method: 'DELETE' })
+    if(!res.ok){
+      const err = await res.json().catch(() => null)
+      throw new Error(err?.message || 'Impossible de supprimer le produit')
+    }
+    return true
+  }
+
+  const list = await getProducts()
+  const updated = list.filter(p => String(p.id) !== String(productId))
+  localStorage.setItem(P_PRODUCTS, JSON.stringify(updated))
+  return true
+}
+
 export async function getSales(){
   const token = api.getToken()
   if(token){

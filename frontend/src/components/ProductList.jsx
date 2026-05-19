@@ -1,7 +1,8 @@
 import React, { useState } from 'react'
 
-export default function ProductList({ products, onSelect, role, employees }){
+export default function ProductList({ products, onSelect, role, employees, onDelete }){
   const [showAll, setShowAll] = useState(false)
+  const canDelete = onDelete && ['admin', 'manager'].includes(role)
 
   // Filtrer et trier les produits
   const sortedProducts = [...products].sort((a, b) => {
@@ -61,7 +62,7 @@ export default function ProductList({ products, onSelect, role, employees }){
                     : 'bg-surface-container-low border border-outline-variant/20 hover:border-primary/30'
                 }`}
               >
-                <div className="flex justify-between items-start mb-3">
+                <div className="flex justify-between items-start mb-3 gap-3">
                   <div className="flex-1">
                     <p className="font-headline font-bold text-on-background text-lg">
                       {p.name}
@@ -72,9 +73,22 @@ export default function ProductList({ products, onSelect, role, employees }){
                       </p>
                     )}
                   </div>
-                  {isDeclared && (
-                    <span className="badge badge-positive text-[8px]">Assigné</span>
-                  )}
+                  <div className="flex items-center gap-2">
+                    {isDeclared && (
+                      <span className="badge badge-positive text-[8px]">Assigné</span>
+                    )}
+                    {canDelete && (
+                      <button
+                        onClick={() => onDelete(p.id)}
+                        className="inline-flex items-center justify-center rounded-lg px-3 py-2 bg-error/10 text-error font-semibold text-sm transition-all duration-300 hover:bg-error/20 hover:scale-105 active:scale-95 group"
+                        aria-label="Supprimer le produit"
+                        title="Supprimer ce produit"
+                      >
+                        <span className="material-symbols-outlined text-base group-hover:animate-pulse">delete_forever</span>
+                        <span className="ml-1 hidden sm:inline">Supprimer</span>
+                      </button>
+                    )}
+                  </div>
                 </div>
 
                 <div className="grid grid-cols-2 gap-2 text-sm mb-4">

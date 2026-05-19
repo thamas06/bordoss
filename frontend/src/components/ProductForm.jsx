@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react'
+import Swal from 'sweetalert2'
 import { saveProduct, getProducts, saveSale } from '../utils/storage'
 
 export default function ProductForm({ employees, onSaved, role }){
@@ -37,6 +38,13 @@ export default function ProductForm({ employees, onSaved, role }){
           declared_for_user_id: employeeId || null
         }
         await saveProduct(p)
+        Swal.fire({
+          icon: 'success',
+          title: 'Produit créé',
+          text: 'Le produit a bien été enregistré.',
+          timer: 1500,
+          showConfirmButton: false
+        })
         onSaved && onSaved()
         setName('')
         setPurchasePrice(0)
@@ -56,6 +64,13 @@ export default function ProductForm({ employees, onSaved, role }){
           qty: Number(selectedQty || 1)
         }
         await saveSale(sale)
+        Swal.fire({
+          icon: 'success',
+          title: 'Déclaration enregistrée',
+          text: 'La vente a bien été déclarée.',
+          timer: 1500,
+          showConfirmButton: false
+        })
         onSaved && onSaved()
         setSelectedProductId('')
         setEmployeeId('')

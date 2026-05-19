@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react'
+import Swal from 'sweetalert2'
 import { saveSale } from '../utils/storage'
 
 export default function SaleForm({ product, employees, onSold, role }){
@@ -33,6 +34,13 @@ export default function SaleForm({ product, employees, onSold, role }){
     }
     try{
       await saveSale(sale)
+      Swal.fire({
+        icon: 'success',
+        title: 'Vente réussie',
+        text: 'La vente a bien été enregistrée.',
+        timer: 1500,
+        showConfirmButton: false
+      })
       onSold && onSold()
     }catch(err){
       console.error(err)

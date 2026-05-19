@@ -1,7 +1,8 @@
 import React, { useState, useEffect } from 'react'
+import { Link } from 'react-router-dom'
 import ProductForm from '../components/ProductForm'
 import ProductList from '../components/ProductList'
-import { getProducts, getSales, getEmployees } from '../utils/storage'
+import { getProducts, getSales, getEmployees, deleteProduct } from '../utils/storage'
 import { exportProductSalesToExcel } from '../utils/exportExcel'
 
 export default function Admin({ role, employees, currentUser, onLogout }) {
@@ -14,11 +15,9 @@ export default function Admin({ role, employees, currentUser, onLogout }) {
       setSales(await getSales())
     }
     load()
-
     const interval = setInterval(async () => {
       setSales(await getSales())
     }, 2000)
-
     return () => clearInterval(interval)
   }, [])
 
@@ -27,27 +26,28 @@ export default function Admin({ role, employees, currentUser, onLogout }) {
     setSales(await getSales())
   }
 
+  async function handleDeleteProduct(productId) {
+    try {
+      await deleteProduct(productId)
+      await refresh()
+    } catch (err) {
+      alert(err.message || 'Erreur lors de la suppression du produit')
+    }
+  }
+
   async function downloadEmployeeReport(empId) {
     const rows = []
-    const prodForEmp = products.filter(
-      p => p.declared_for_user_id === empId || p.employeeId === empId
-    )
-
+    const prodForEmp = products.filter(p => p.declared_for_user_id === empId || p.employeeId === empId)
     prodForEmp.forEach(p => {
-      const salesForP = sales.filter(
-        s => s.product_id === p.id || s.productId === p.id
-      )
-      salesForP.forEach(s =>
-        rows.push({
-          product: p.name,
-          qty: s.qty || s.quantity || 0,
-          totalSale: s.total_sale || s.totalSale || 0,
-          totalProfit: role === 'admin' ? s.total_profit || s.totalProfit || 0 : null,
-          employee: s.employeeName || 'N/A'
-        })
-      )
+      const salesForP = sales.filter(s => s.product_id === p.id || s.productId === p.id)
+      salesForP.forEach(s => rows.push({
+        product: p.name,
+        qty: s.qty || s.quantity || 0,
+        totalSale: s.total_sale || s.totalSale || 0,
+        totalProfit: role === 'admin' ? s.total_profit || s.totalProfit || 0 : null,
+        employee: s.employeeName || 'N/A'
+      }))
     })
-
     exportProductSalesToExcel(`${empId}_report_local.xlsx`, rows)
   }
 
@@ -56,11 +56,12 @@ export default function Admin({ role, employees, currentUser, onLogout }) {
 
   return (
     <div className="space-y-8">
-      {/* Header */}
+
+      {/* HEADER */}
       <div className="flex flex-col md:flex-row justify-between items-end gap-4">
         <div>
           <h2 className="text-4xl font-extrabold tracking-tight text-on-background font-headline">
-             {currentUser?.name || 'Administrateur'}
+            {currentUser?.name || 'Administrateur'}
           </h2>
           <p className="text-on-primary-container mt-2 font-medium">
             Vue d'ensemble des performances
@@ -71,113 +72,85 @@ export default function Admin({ role, employees, currentUser, onLogout }) {
         </button>
       </div>
 
-      {/* Métriques principales */}
+      {/* STATISTIQUES PRINCIPALES */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-        {/* Revenue Total */}
         <div className="metric-card">
           <div className="flex justify-between items-start mb-4">
-            <span className="p-3 bg-secondary/10 text-secondary rounded-xl">
+            <span className="p-2 bg-secondary/10 text-secondary rounded-lg">
               <span className="material-symbols-outlined">payments</span>
             </span>
-            <span className="badge badge-positive">+18%</span>
+            <span className="badge badge-positive">Ventes</span>
           </div>
-          <p className="text-on-primary-container text-sm font-semibold uppercase tracking-wider">
-            Revenue Total
-          </p>
-          <h3 className="text-3xl font-bold text-on-background mt-2 font-headline">
-            {totalSales.toFixed(0)} FCFA
-          </h3>
-          <div className="mt-4 h-1 w-full bg-surface-container-highest rounded-full overflow-hidden">
-            <div className="h-full w-[72%] bg-secondary rounded-full"></div>
-          </div>
+          <p className="text-on-primary-container text-sm font-semibold uppercase tracking-wider">Revenue Total</p>
+          <h3 className="text-3xl font-bold text-on-background mt-1 font-headline">{totalSales.toFixed(0)} FCFA</h3>
         </div>
-
-        {/* Transactions */}
         <div className="metric-card">
           <div className="flex justify-between items-start mb-4">
-            <span className="p-3 bg-primary/10 text-primary rounded-xl">
+            <span className="p-2 bg-primary/10 text-primary rounded-lg">
               <span className="material-symbols-outlined">receipt_long</span>
             </span>
-            <span className="badge badge-positive">+5.2%</span>
           </div>
-          <p className="text-on-primary-container text-sm font-semibold uppercase tracking-wider">
-            Transactions
-          </p>
-          <h3 className="text-3xl font-bold text-on-background mt-2 font-headline">
-            {sales.length}
-          </h3>
-          <p className="text-xs text-on-primary-container mt-4">
-            Aujourd'hui
-          </p>
+          <p className="text-on-primary-container text-sm font-semibold uppercase tracking-wider">Transactions</p>
+          <h3 className="text-3xl font-bold text-on-background mt-1 font-headline">{sales.length}</h3>
         </div>
-
-        {/* Articles vendus */}
         <div className="metric-card">
           <div className="flex justify-between items-start mb-4">
-            <span className="p-3 bg-tertiary/10 text-tertiary rounded-xl">
-              <span className="material-symbols-outlined">shopping_basket</span>
+            <span className="p-2 bg-tertiary/10 text-tertiary rounded-lg">
+              <span className="material-symbols-outlined">inventory_2</span>
             </span>
           </div>
-          <p className="text-on-primary-container text-sm font-semibold uppercase tracking-wider">
-            Articles vendus
-          </p>
-          <h3 className="text-3xl font-bold text-on-background mt-2 font-headline">
-            {totalQty}
-          </h3>
-          <p className="text-xs text-on-primary-container mt-4">Unités</p>
+          <p className="text-on-primary-container text-sm font-semibold uppercase tracking-wider">Articles vendus</p>
+          <h3 className="text-3xl font-bold text-on-background mt-1 font-headline">{totalQty}</h3>
         </div>
       </div>
 
-      {/* Gestion des produits */}
+      {/* GESTION DES ROLES */}
       <div className="card">
-        <h3 className="text-xl font-bold font-headline mb-6">
-          Gestion des produits
-        </h3>
-        <ProductForm
-          employees={employees}
-          onSaved={refresh}
-          role={role}
-        />
+        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
+          <div>
+            <h3 className="text-xl font-bold font-headline mb-2">Gestion des rôles</h3>
+            <p className="text-on-primary-container text-sm">L'admin et le manager peuvent attribuer des rôles aux utilisateurs depuis la page de gestion.</p>
+          </div>
+          <Link
+            to="/manager"
+            className="btn-primary"
+          >
+            Aller à la gestion des rôles
+          </Link>
+        </div>
+      </div>
+
+      {/* GESTION DES PRODUITS */}
+      <div className="card">
+        <h3 className="text-xl font-bold font-headline mb-6">Gestion des produits</h3>
+        <ProductForm employees={employees} onSaved={refresh} role={role} />
         <div className="mt-6">
           <ProductList
             products={products}
             onSelect={() => {}}
+            onDelete={handleDeleteProduct}
             role={role}
             employees={employees}
           />
         </div>
       </div>
 
-      {/* Performance par employé */}
+      {/* PERFORMANCE PAR EMPLOYÉ */}
       <div className="card">
-        <h3 className="text-xl font-bold font-headline mb-6">
-          Performance par employé
-        </h3>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <h3 className="text-xl font-bold font-headline mb-6">Performance par employé</h3>
+        <div className="space-y-4">
           {employees.map(emp => {
-            const prods = products.filter(
-              p => p.declared_for_user_id === emp.id || p.employeeId === emp.id
-            )
-            const empSales = sales.filter(
-              s => String(s.employee_id) === String(emp.id) || String(s.employeeId) === String(emp.id)
-            )
+            const prods = products.filter(p => p.declared_for_user_id === emp.id || p.employeeId === emp.id)
+            const empSales = sales.filter(s => String(s.employee_id) === String(emp.id) || String(s.employeeId) === String(emp.id))
             const empTotalQty = empSales.reduce((a, s) => a + (s.qty || s.quantity || 0), 0)
             const empTotalAmount = empSales.reduce((a, s) => a + (s.total_sale || s.totalSale || 0), 0)
             const empProfit = empSales.reduce((a, s) => a + (s.total_profit || s.totalProfit || 0), 0)
-
             return (
-              <div
-                key={emp.id}
-                className="p-4 bg-surface-container-high rounded-xl"
-              >
+              <div key={emp.id} className="p-4 bg-surface-container-high rounded-xl">
                 <div className="flex justify-between items-start mb-3">
                   <div>
-                    <p className="font-headline font-bold text-on-background">
-                      {emp.name}
-                    </p>
-                    <p className="text-xs text-on-primary-container">
-                      {emp.email}
-                    </p>
+                    <p className="font-headline font-bold text-on-background">{emp.name}</p>
+                    <p className="text-xs text-on-primary-container capitalize">{emp.role || 'Employé'}</p>
                   </div>
                   <button
                     onClick={() => downloadEmployeeReport(emp.id)}
@@ -186,64 +159,44 @@ export default function Admin({ role, employees, currentUser, onLogout }) {
                     Exporter
                   </button>
                 </div>
-                <div className="flex gap-4 text-sm">
-                  <span className="text-on-primary-container">
-                    {prods.length} produits
-                  </span>
-                  <span className="text-on-primary-container">
-                    {empTotalQty} ventes
-                  </span>
-                  <span className="text-secondary font-bold">
-                    {empTotalAmount.toFixed(0)} FCFA
-                  </span>
+                <div className="flex gap-4 text-sm flex-wrap">
+                  <span className="text-on-primary-container">{prods.length} produits</span>
+                  <span className="text-on-primary-container">{empTotalQty} ventes</span>
+                  <span className="text-secondary font-bold">{empTotalAmount.toFixed(0)} FCFA</span>
+                  {role === 'admin' && (
+                    <span className="text-tertiary font-bold">Bénéfice: {empProfit.toFixed(0)} FCFA</span>
+                  )}
                 </div>
-                {role === 'admin' && (
-                  <p className="text-xs text-tertiary mt-2 font-bold">
-                    Bénéfice: {empProfit.toFixed(0)} FCFA
-                  </p>
-                )}
               </div>
             )
           })}
         </div>
       </div>
 
-      {/* Ventes récentes */}
+      {/* VENTES RÉCENTES */}
       <div className="card">
         <div className="flex justify-between items-center mb-6">
           <h3 className="text-xl font-bold font-headline">Ventes récentes</h3>
-          <span className="material-symbols-outlined text-primary cursor-pointer">
-            more_vert
-          </span>
+          <span className="badge badge-positive">{sales.length} transactions</span>
         </div>
         {sales.length === 0 ? (
-          <p className="text-on-primary-container text-center py-8">
-            Aucune vente pour le moment
-          </p>
+          <p className="text-on-primary-container text-center py-8">Aucune vente enregistrée</p>
         ) : (
-          <div className="space-y-3 max-h-80 overflow-y-auto">
+          <div className="space-y-3 max-h-96 overflow-y-auto">
             {sales.slice().reverse().slice(0, 10).map(s => {
-              const prod = products.find(
-                p =>
-                  String(p.id) === String(s.product_id) ||
-                  String(p.id) === String(s.productId)
-              )
+              const prod = products.find(p => String(p.id) === String(s.product_id) || String(p.id) === String(s.productId))
               return (
-                <div
-                  key={s.id}
-                  className="flex justify-between items-center p-3 bg-surface-container-low rounded-xl hover:bg-surface-container-high transition-colors"
-                >
-                  <div>
-                    <p className="font-headline font-semibold text-on-background text-sm">
-                      {prod?.name || 'Produit inconnu'}
-                    </p>
-                    <p className="text-xs text-on-primary-container">
-                      Qté: {s.qty || s.quantity} • {s.employeeName || 'N/A'}
-                    </p>
+                <div key={s.id} className="flex justify-between items-center p-4 bg-surface-container-high rounded-xl">
+                  <div className="flex items-center gap-4">
+                    <div className="w-10 h-10 rounded-full bg-primary/10 text-primary flex items-center justify-center">
+                      <span className="material-symbols-outlined text-sm">inventory_2</span>
+                    </div>
+                    <div>
+                      <p className="font-headline font-semibold text-on-background">{prod?.name || 'Produit inconnu'}</p>
+                      <p className="text-xs text-on-primary-container">Qté: {s.qty || s.quantity} • {s.employeeName || 'N/A'}</p>
+                    </div>
                   </div>
-                  <p className="text-secondary font-bold text-sm">
-                    {(s.total_sale || s.totalSale || 0).toFixed(0)} FCFA
-                  </p>
+                  <p className="text-secondary font-bold">{(s.total_sale || s.totalSale || 0).toFixed(0)} FCFA</p>
                 </div>
               )
             })}
@@ -251,38 +204,24 @@ export default function Admin({ role, employees, currentUser, onLogout }) {
         )}
       </div>
 
-      {/* Totaux par produit */}
+      {/* TOTAUX PAR PRODUIT */}
       <div className="card">
-        <h3 className="text-xl font-bold font-headline mb-6">
-          Totaux par produit
-        </h3>
+        <h3 className="text-xl font-bold font-headline mb-6">Totaux par produit</h3>
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {products.map(p => {
-            const pSales = sales.filter(
-              s => s.product_id === p.id || s.productId === p.id
-            )
+            const pSales = sales.filter(s => s.product_id === p.id || s.productId === p.id)
             const qty = pSales.reduce((a, s) => a + (s.qty || s.quantity || 0), 0)
             const amt = pSales.reduce((a, s) => a + (s.total_sale || s.totalSale || 0), 0)
-
             return (
-              <div
-                key={p.id}
-                className="p-4 bg-surface-container-high rounded-xl"
-              >
+              <div key={p.id} className="p-4 bg-surface-container-high rounded-xl">
                 <div className="flex justify-between items-center">
                   <div>
-                    <p className="font-headline font-bold text-on-background">
-                      {p.name}
-                    </p>
-                    <p className="text-xs text-on-primary-container">
-                      Prix: {p.salePrice || p.sale_price || 0} FCFA
-                    </p>
+                    <p className="font-headline font-bold text-on-background">{p.name}</p>
+                    <p className="text-xs text-on-primary-container">Prix: {p.sale_price || p.salePrice} FCFA</p>
                   </div>
                   <div className="text-right">
                     <p className="text-tertiary font-bold">{qty} unités</p>
-                    <p className="text-xs text-on-primary-container">
-                      {amt.toFixed(0)} FCFA
-                    </p>
+                    <p className="text-xs text-on-primary-container">{amt.toFixed(0)} FCFA</p>
                   </div>
                 </div>
               </div>
@@ -290,6 +229,7 @@ export default function Admin({ role, employees, currentUser, onLogout }) {
           })}
         </div>
       </div>
+
     </div>
   )
 }

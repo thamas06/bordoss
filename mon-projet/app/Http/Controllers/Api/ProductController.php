@@ -60,6 +60,16 @@ class ProductController extends Controller
         }
     }
 
+    public function destroy(Request $request, Product $product)
+    {
+        $user = $request->user();
+        if($user->role === 'admin' || ($user->role === 'manager' && $product->declared_by_user_id === $user->id)){
+            $product->delete();
+            return response()->json(['message' => 'Produit supprimé']);
+        }
+        return response()->json(['message' => 'Forbidden'], 403);
+    }
+
     public function show(Product $product)
     {
         return $product->load('sales');
