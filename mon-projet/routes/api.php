@@ -18,6 +18,7 @@ Route::middleware('auth:sanctum')->group(function(){
 
     Route::post('/sales', [SaleController::class,'store']);
     Route::get('/sales', [SaleController::class,'index']);
+    Route::get('/reports/stats', [SaleController::class,'stats']);
 
     Route::get('/reports/employee/{employeeId}', [ProductController::class,'reportForEmployee']);
 });
@@ -28,3 +29,4 @@ Route::post('/register', [AuthController::class,'register']);
 Route::middleware('auth:sanctum')->post('/logout', [AuthController::class,'logout']);
 Route::middleware('auth:sanctum')->get('/users', [AuthController::class,'users']);
 Route::middleware('auth:sanctum')->post('/users/{id}/role', [AuthController::class,'assignRole']);
+Route::middleware('auth:sanctum')->delete('/users/{id}', [AuthController::class,'deleteUser']);

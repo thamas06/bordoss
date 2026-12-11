@@ -5,6 +5,7 @@ import Manager from './pages/Manager'
 import Cashier from './pages/Cashier'
 import Login from './pages/Login'
 import Register from './pages/Register'
+import Pending from './pages/Pending'
 import { initDemoData, getEmployees } from './utils/storage'
 import { getToken, setToken, authFetch } from './utils/api'
 
@@ -12,6 +13,7 @@ import { getToken, setToken, authFetch } from './utils/api'
 function ProtectedRoute({ children, allowedRoles, role }) {
   const location = useLocation()
   if (!getToken()) return <Navigate to="/login" state={{ from: location }} replace />
+  if (role === 'pending') return <Navigate to="/pending" replace />
   if (allowedRoles && !allowedRoles.includes(role)) return <Navigate to={roleHome(role)} replace />
   return children
 }
@@ -19,6 +21,7 @@ function ProtectedRoute({ children, allowedRoles, role }) {
 function roleHome(role) {
   if (role === 'admin') return '/admin'
   if (role === 'manager') return '/manager'
+  if (role === 'pending') return '/pending'
   return '/caissier'
 }
 
@@ -39,6 +42,13 @@ export default function App() {
       if (getToken()) {
         try {
           const r = await authFetch('/api/user')
+          if (r.status === 401 || r.status === 403) {
+            // Token invalide ou expiré → déconnexion silencieuse
+            setToken(null)
+            setIsAuthed(false)
+            setLoading(false)
+            return
+          }
           const u = await r.json()
           if (u && u.id) {
             setCurrentUser(u)
@@ -49,11 +59,16 @@ export default function App() {
             setIsAuthed(false)
           }
         } catch {
+          // Erreur réseau : garder le token mais marquer comme non authentifié
           setToken(null)
           setIsAuthed(false)
         }
       }
-      setEmployees(await getEmployees())
+      try {
+        setEmployees(await getEmployees())
+      } catch {
+        // ignore
+      }
       setLoading(false)
     }
     load()
@@ -61,7 +76,13 @@ export default function App() {
 
   useEffect(() => {
     const root = document.documentElement
-    root.classList.toggle('light', theme === 'light')
+    if (theme === 'dark') {
+      root.classList.add('dark')
+      root.classList.remove('light')
+    } else {
+      root.classList.add('light')
+      root.classList.remove('dark')
+    }
     localStorage.setItem('appTheme', theme)
   }, [theme])
 
@@ -83,7 +104,12 @@ export default function App() {
   }
 
   async function handleRegister(data) {
-    // Après inscription → redirection login (géré dans Register.jsx)
+    // Après inscription → rôle pending, on connecte l'utilisateur et on le redirige vers /pending
+    if (data?.user) {
+      setCurrentUser(data.user)
+      setRole(data.user.role)
+      setIsAuthed(true)
+    }
   }
 
   const menuItems = [
@@ -105,11 +131,11 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen bg-surface text-on-background">
+    <div className="min-h-screen bg-surface text-on-background md:flex">
 
-      {/* Navigation Drawer - Desktop (masqué sur pages auth) */}
+      {/* Navigation Drawer - Desktop static */}
       {isAuthed && !isAuthPage && (
-        <aside className="nav-drawer">
+        <aside className="nav-drawer sticky top-0 self-start">
           <div className="flex flex-col px-4 mb-8">
             <span className="text-xl font-bold tracking-tight text-secondary font-headline italic mb-6">
               Bar Restaurant Le Cinquantenaires
@@ -126,7 +152,7 @@ export default function App() {
                     {currentUser.name}
                   </span>
                   <span className="text-xs text-on-primary-container capitalize">
-                    {role === 'admin' ? 'Administrateur' : role === 'manager' ? 'Manager' : role === 'caissier' ? 'Caissier' : 'Employé'}
+                    {role === 'admin' ? 'Administrateur' : role === 'manager' ? 'Manager' : role === 'caissier' ? 'Caissier' : role === 'pending' ? 'En attente' : 'Employé'}
                   </span>
                   <div className="flex items-center gap-1 mt-1">
                     <span className="w-2 h-2 bg-tertiary rounded-full"></span>
@@ -163,35 +189,32 @@ export default function App() {
       )}
 
       {/* Main Content */}
-      <main className={`${isAuthed && !isAuthPage ? 'md:ml-72' : ''} min-h-screen flex flex-col`}>
+      <main className={`${isAuthed && !isAuthPage ? 'flex-1 min-w-0' : ''} min-h-screen flex flex-col`}>
 
-        {/* Top App Bar (masqué sur pages auth) */}
+        {/* Top App Bar */}
         {isAuthed && !isAuthPage && (
-          <header className="sticky top-0 z-40 w-full h-20 px-8 flex justify-between items-center bg-surface/90 backdrop-blur-md border-b border-outline-variant/10">
-            <div className="flex items-center gap-4">
+          <header className="mobile-header">
+            <div className="flex items-center gap-3">
               <button className="md:hidden text-primary">
                 <span className="material-symbols-outlined">menu</span>
               </button>
-              <h1 className="text-2xl font-extrabold text-secondary font-headline italic">
-                Bar Restaurant Le Cinquantenaires
+              <h1 className="text-lg md:text-2xl font-extrabold text-secondary font-headline italic truncate">
+                Bar Le Cinquantenaire
               </h1>
             </div>
-            <div className="flex items-center gap-4">
+            <div className="flex items-center gap-2 md:gap-4">
               <button
                 onClick={() => setTheme(isLightMode ? 'dark' : 'light')}
-                className="w-10 h-10 flex items-center justify-center text-primary-fixed-dim hover:bg-surface-container-high rounded-full transition-colors"
-                title={isLightMode ? 'Passer en mode sombre' : 'Passer en mode clair'}
+                className="w-9 h-9 md:w-10 md:h-10 flex items-center justify-center text-primary-fixed-dim hover:bg-surface-container-high rounded-full transition-colors"
               >
-                <span className="material-symbols-outlined">{isLightMode ? 'dark_mode' : 'light_mode'}</span>
+                <span className="material-symbols-outlined text-[20px] md:text-[24px]">{isLightMode ? 'dark_mode' : 'light_mode'}</span>
               </button>
-              <button
-                className="w-10 h-10 flex items-center justify-center text-primary-fixed-dim hover:bg-surface-container-high rounded-full transition-colors"
-              >
-                <span className="material-symbols-outlined">notifications</span>
+              <button className="w-9 h-9 md:w-10 md:h-10 flex items-center justify-center text-primary-fixed-dim hover:bg-surface-container-high rounded-full transition-colors">
+                <span className="material-symbols-outlined text-[20px] md:text-[24px]">notifications</span>
               </button>
               <button
                 onClick={handleLogout}
-                className="flex items-center gap-2 px-4 py-2 bg-surface-container-high text-primary font-headline font-bold rounded-xl hover:bg-surface-container-highest transition-colors text-sm"
+                className="hidden md:flex items-center gap-2 px-4 py-2 bg-surface-container-high text-primary font-headline font-bold rounded-xl hover:bg-surface-container-highest transition-colors text-sm"
               >
                 <span className="material-symbols-outlined text-sm">logout</span>
                 Déconnexion
@@ -201,10 +224,17 @@ export default function App() {
         )}
 
         {/* Page Content */}
-        <section className={`flex-grow ${isAuthed && !isAuthPage ? 'p-8 max-w-7xl mx-auto w-full' : ''}`}>
+        <section className={`flex-grow ${isAuthed && !isAuthPage ? 'page-section pb-24' : ''}`}>
           <Routes>
             <Route path="/login"    element={<Login onLogin={handleLogin} />} />
             <Route path="/register" element={<Register onRegister={handleRegister} />} />
+
+            {/* Page en attente de validation */}
+            <Route path="/pending" element={
+              getToken()
+                ? <Pending currentUser={currentUser} onLogout={handleLogout} />
+                : <Navigate to="/login" replace />
+            } />
 
             <Route path="/admin" element={
               <ProtectedRoute allowedRoles={['admin']} role={role}>
@@ -239,27 +269,23 @@ export default function App() {
 
       {/* Bottom Navigation - Mobile */}
       {isAuthed && !isAuthPage && (
-        <nav className="md:hidden fixed bottom-0 left-0 w-full z-50 flex justify-around items-center px-4 pb-6 pt-3 bg-surface/95 backdrop-blur-2xl rounded-t-[2rem] shadow-floating">
+        <nav className="bottom-nav">
           {menuItems.map(item => (
             <Link
               key={item.path}
               to={item.path}
-              className={`flex flex-col items-center justify-center px-4 py-2 rounded-2xl transition-all duration-200 ${
-                isActive(item.path)
-                  ? 'bg-gradient-to-br from-secondary to-secondary-fixed-dim text-on-secondary shadow-lg'
-                  : 'text-primary/60 hover:text-primary hover:translate-y-[-2px]'
-              }`}
+              className={`bottom-nav-item ${isActive(item.path) ? 'bottom-nav-item-active' : ''}`}
             >
-              <span className="material-symbols-outlined">{item.icon}</span>
-              <span className="font-label text-[10px] font-semibold uppercase tracking-wider mt-1">{item.label}</span>
+              <span className="material-symbols-outlined text-[22px]" style={isActive(item.path) ? {fontVariationSettings: "'FILL' 1"} : {}}>{item.icon}</span>
+              <span className="font-label text-[9px] font-semibold uppercase tracking-wider mt-0.5">{item.label}</span>
             </Link>
           ))}
           <button
             onClick={handleLogout}
-            className="flex flex-col items-center justify-center text-primary/60 hover:text-primary hover:translate-y-[-2px] transition-transform"
+            className="bottom-nav-item"
           >
-            <span className="material-symbols-outlined">logout</span>
-            <span className="font-label text-[10px] font-semibold uppercase tracking-wider mt-1">Sortir</span>
+            <span className="material-symbols-outlined text-[22px]">logout</span>
+            <span className="font-label text-[9px] font-semibold uppercase tracking-wider mt-0.5">Sortir</span>
           </button>
         </nav>
       )}

@@ -1,8 +1,8 @@
 import * as XLSX from 'xlsx'
 
-export function exportProductSalesToExcel(filename, rows){
+export function exportProductSalesToExcel(filename, rows) {
   const ws = XLSX.utils.json_to_sheet(rows)
   const wb = XLSX.utils.book_new()
-  XLSX.utils.book_append_sheet(wb, ws, 'Sheet1')
+  XLSX.utils.book_append_sheet(wb, ws, 'Rapport')
   XLSX.writeFile(wb, filename)
 }
