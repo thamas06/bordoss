@@ -7,7 +7,7 @@ import Login from './pages/Login'
 import Register from './pages/Register'
 import Pending from './pages/Pending'
 import { initDemoData, getEmployees } from './utils/storage'
-import { getToken, setToken, authFetch } from './utils/api'
+import { getToken, setToken, authFetch, logout as apiLogout, me } from './utils/api'
 
 // Composant de protection de route
 function ProtectedRoute({ children, allowedRoles, role }) {
@@ -87,6 +87,7 @@ export default function App() {
   }, [theme])
 
   function handleLogout() {
+    apiLogout()
     setToken(null)
     setIsAuthed(false)
     setCurrentUser(null)
@@ -101,6 +102,18 @@ export default function App() {
       setRole(data.user.role)
     }
     setEmployees(await getEmployees())
+  }
+
+  // Depuis la page d'attente : relit le rôle et ouvre l'espace s'il a été attribué.
+  async function refreshAccount() {
+    const u = await me()
+    setCurrentUser(u)
+    setRole(u.role)
+    if (u.role !== 'pending') {
+      setEmployees(await getEmployees())
+      navigate(roleHome(u.role))
+    }
+    return u
   }
 
   async function handleRegister(data) {
@@ -176,15 +189,6 @@ export default function App() {
             ))}
           </nav>
 
-          <div className="mt-auto p-4 bg-surface-container-low rounded-2xl">
-            <p className="text-[10px] uppercase tracking-tighter text-on-primary-container mb-2">
-              Performance Aujourd'hui
-            </p>
-            <div className="h-1.5 w-full bg-surface-container-highest rounded-full overflow-hidden">
-              <div className="h-full w-3/4 bg-tertiary rounded-full"></div>
-            </div>
-            <p className="text-[10px] text-tertiary mt-2 font-bold">+12.4% vs Hier</p>
-          </div>
         </aside>
       )}
 
@@ -232,7 +236,7 @@ export default function App() {
             {/* Page en attente de validation */}
             <Route path="/pending" element={
               getToken()
-                ? <Pending currentUser={currentUser} onLogout={handleLogout} />
+                ? <Pending currentUser={currentUser} onLogout={handleLogout} onRefresh={refreshAccount} />
                 : <Navigate to="/login" replace />
             } />
 

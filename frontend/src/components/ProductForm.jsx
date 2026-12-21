@@ -7,7 +7,7 @@ export default function ProductForm({ employees, onSaved, role }) {
   const [purchasePrice, setPurchasePrice] = useState(0)
   const [costPrice, setCostPrice]       = useState(0)
   const [salePrice, setSalePrice]       = useState(0)
-  const [stock, setStock]               = useState(0)
+  const [stock, setStock]               = useState('')
   const [employeeId, setEmployeeId]     = useState('')
 
   const profit = Number(salePrice) - Number(costPrice)
@@ -22,7 +22,7 @@ export default function ProductForm({ employees, onSaved, role }) {
         cost_price:           Number(costPrice),
         sale_price:           Number(salePrice),
         profit,
-        stock:                Number(stock || 0),
+        stock:                stock === '' ? null : Number(stock),
         declared_for_user_id: employeeId || null
       }
       await saveProduct(p)
@@ -40,7 +40,7 @@ export default function ProductForm({ employees, onSaved, role }) {
       setPurchasePrice(0)
       setCostPrice(0)
       setSalePrice(0)
-      setStock(0)
+      setStock('')
       setEmployeeId('')
     } catch (err) {
       console.error(err)
@@ -129,7 +129,7 @@ export default function ProductForm({ employees, onSaved, role }) {
               onChange={e => setStock(e.target.value)}
               className="input-field"
               min={0}
-              required
+              placeholder="Vide = illimité"
             />
           </div>
         </div>

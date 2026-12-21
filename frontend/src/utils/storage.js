@@ -15,7 +15,7 @@ function checkAuth(res) {
   if (res.status === 401) {
     api.setToken(null)
     // Recharger la page pour forcer la redirection vers login
-    window.location.href = '/login'
+    window.location.hash = '#/login'
     throw new Error('Session expirée. Veuillez vous reconnecter.')
   }
   return res
@@ -59,7 +59,9 @@ function normalizeProduct(p){
   const purchase_price       = Number(p.purchase_price ?? p.purchasePrice ?? 0)
   const cost_price           = Number(p.cost_price     ?? p.costPrice     ?? 0)
   const sale_price           = Number(p.sale_price     ?? p.salePrice     ?? 0)
-  const stock                = Number(p.stock          ?? p.initial_stock ?? 0)
+  // Stock vide (null) = illimité ; 0 = épuisé.
+  const rawStock             = p.stock ?? p.initial_stock
+  const stock                = rawStock === null || rawStock === undefined || rawStock === '' ? null : Number(rawStock)
   const declared_for_user_id = p.declared_for_user_id  ?? p.declaredForUserId ?? p.employeeId ?? null
   return {
     ...p,

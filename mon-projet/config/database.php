@@ -2,6 +2,12 @@
 
 use Illuminate\Support\Str;
 
+// Chemin du certificat CA de la base, absolu ou relatif au dossier du projet (ex. : certs/aiven-ca.pem).
+$sslCa = env('MYSQL_ATTR_SSL_CA') ?: null;
+if ($sslCa && ! preg_match('#^([/\\\\]|[A-Za-z]:)#', $sslCa)) {
+    $sslCa = base_path($sslCa);
+}
+
 return [
 
     /*
@@ -58,12 +64,12 @@ return [
             'prefix_indexes' => true,
             'strict' => true,
             'engine' => null,
+            // Connexion chiffrée, obligatoire chez Aiven : MYSQL_ATTR_SSL_CA = chemin du certificat CA d'Aiven.
+            // Le certificat du serveur est alors vérifié, sauf si MYSQL_SSL_VERIFY=false.
             'options' => extension_loaded('pdo_mysql') ? array_filter([
-                // SSL requis pour Aiven MySQL (certificat CA du serveur)
-                (PHP_VERSION_ID >= 80500 ? \Pdo\Mysql::ATTR_SSL_CA : \PDO::MYSQL_ATTR_SSL_CA) => env('MYSQL_ATTR_SSL_CA'),
-                // Vérification du certificat activée (ne pas désactiver en production)
-                (PHP_VERSION_ID >= 80500 ? \Pdo\Mysql::ATTR_SSL_VERIFY_SERVER_CERT : \PDO::MYSQL_ATTR_SSL_VERIFY_SERVER_CERT) => (bool) env('MYSQL_SSL_VERIFY', true),
-            ]) : [],
+                (PHP_VERSION_ID >= 80400 ? \Pdo\Mysql::ATTR_SSL_CA : \PDO::MYSQL_ATTR_SSL_CA) => $sslCa,
+                (PHP_VERSION_ID >= 80400 ? \Pdo\Mysql::ATTR_SSL_VERIFY_SERVER_CERT : \PDO::MYSQL_ATTR_SSL_VERIFY_SERVER_CERT) => $sslCa ? filter_var(env('MYSQL_SSL_VERIFY', true), FILTER_VALIDATE_BOOL) : null,
+            ], fn ($value) => $value !== null) : [],
         ],
 
         'mariadb' => [
