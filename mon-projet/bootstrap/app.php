@@ -12,10 +12,9 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        $middleware->use([
-            \Illuminate\Http\Middleware\HandleCors::class,
-        ]);
+        $middleware->alias(['active' => \App\Http\Middleware\EnsureActiveAccount::class]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
-        //
+        // L'API répond toujours en JSON, même sans en-tête Accept.
+        $exceptions->shouldRenderJsonWhen(fn ($request) => $request->is('api/*') || $request->expectsJson());
     })->create();

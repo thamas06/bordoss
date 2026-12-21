@@ -10,8 +10,9 @@ export default function SaleForm({ product, employees, onSold, role, currentUser
   const unitPrice  = Number(product.sale_price || product.salePrice || 0)
   const unitProfit = unitPrice - Number(product.cost_price || product.costPrice || 0)
   const total      = unitPrice * Number(qty || 0)
-  const stock      = Number(product.stock ?? 0)
-  const isUnlimited = stock === 0
+  // Stock vide (null) = illimité ; 0 = épuisé.
+  const isUnlimited = product.stock === null || product.stock === undefined
+  const stock      = isUnlimited ? 0 : Number(product.stock)
 
   // Quand le produit change, reset la quantité et l'employé sélectionné
   // On ne pré-sélectionne JAMAIS automatiquement pour forcer un choix conscient

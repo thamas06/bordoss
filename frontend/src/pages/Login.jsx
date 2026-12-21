@@ -20,10 +20,10 @@ export default function Login({ onLogin }) {
       const role = data?.user?.role
       if (role === 'admin') navigate('/admin')
       else if (role === 'manager') navigate('/manager')
-      else if (role === 'caissier') navigate('/caissier')
+      else if (role === 'pending') navigate('/pending')
       else navigate('/caissier')
     } catch (err) {
-      setError('Email ou mot de passe incorrect')
+      setError(err.message || 'Email ou mot de passe incorrect')
     } finally {
       setLoading(false)
     }

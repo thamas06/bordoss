@@ -54,6 +54,9 @@ return [
 
     'url' => env('APP_URL', 'http://localhost'),
 
+    // Premier administrateur, créé par « php artisan db:seed » s'il n'existe pas.
+    'admin' => ['email' => env('ADMIN_EMAIL'), 'password' => env('ADMIN_PASSWORD')],
+
     /*
     |--------------------------------------------------------------------------
     | Application Timezone

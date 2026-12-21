@@ -9,7 +9,15 @@ class Product extends Model
 {
     use HasFactory;
 
-    protected $fillable = ['name','purchase_price','cost_price','sale_price','profit','stock','declared_by_user_id','declared_for_user_id'];
+    protected $fillable = ['name', 'purchase_price', 'cost_price', 'sale_price', 'stock', 'declared_for_user_id'];
+
+    protected function casts(): array
+    {
+        return [
+            'purchase_price' => 'float', 'cost_price' => 'float', 'sale_price' => 'float', 'profit' => 'float',
+            'stock' => 'integer', 'declared_by_user_id' => 'integer', 'declared_for_user_id' => 'integer',
+        ];
+    }
 
     public function sales()
     {

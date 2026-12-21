@@ -2,10 +2,10 @@
 
 namespace Tests\Feature;
 
-use Tests\TestCase;
-use Illuminate\Foundation\Testing\RefreshDatabase;
-use App\Models\User;
 use App\Models\Product;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
 
 class SaleControllerTest extends TestCase
 {
@@ -17,7 +17,7 @@ class SaleControllerTest extends TestCase
         $cashier = User::factory()->create(['role' => 'caissier']);
 
         // create product with some stock
-        $product = Product::create(['name' => 'Widget', 'sale_price' => 10, 'cost_price' => 5, 'stock' => 10, 'profit' => 5]);
+        $product = $this->product(['name' => 'Widget', 'sale_price' => 10, 'cost_price' => 5, 'stock' => 10, 'declared_for_user_id' => $cashier->id]);
 
         $response = $this->actingAs($cashier, 'sanctum')->postJson('/api/sales', [
             'product_id' => $product->id,
@@ -32,7 +32,7 @@ class SaleControllerTest extends TestCase
     public function test_cannot_sell_more_than_stock()
     {
         $cashier = User::factory()->create(['role' => 'caissier']);
-        $product = Product::create(['name' => 'Gadget', 'sale_price' => 5, 'cost_price' => 2, 'stock' => 2, 'profit' => 3]);
+        $product = $this->product(['name' => 'Gadget', 'sale_price' => 5, 'cost_price' => 2, 'stock' => 2, 'declared_for_user_id' => $cashier->id]);
 
         $res = $this->actingAs($cashier, 'sanctum')->postJson('/api/sales', [
             'product_id' => $product->id,
@@ -48,7 +48,7 @@ class SaleControllerTest extends TestCase
     {
         $cashier = User::factory()->create(['role' => 'caissier']);
         $employee = User::factory()->create(['role' => 'employee']);
-        $product = Product::create(['name' => 'Widget', 'sale_price' => 10, 'cost_price' => 5, 'stock' => 10, 'profit' => 5]);
+        $product = $this->product(['name' => 'Widget', 'sale_price' => 10, 'cost_price' => 5, 'stock' => 10, 'declared_for_user_id' => $cashier->id]);
 
         $response = $this->actingAs($cashier, 'sanctum')->postJson('/api/sales', [
             'product_id' => $product->id,
@@ -58,5 +58,32 @@ class SaleControllerTest extends TestCase
 
         $response->assertStatus(201)->assertJsonFragment(['employee_id' => $employee->id, 'qty' => 2]);
         $this->assertDatabaseHas('sales', ['product_id' => $product->id, 'employee_id' => $employee->id, 'qty' => 2]);
+    }
+
+    public function test_selling_the_last_item_leaves_the_product_sold_out(): void
+    {
+        $cashier = User::factory()->create(['role' => 'caissier']);
+        $product = $this->product(['name' => 'Bière', 'sale_price' => 1000, 'stock' => 2, 'declared_for_user_id' => $cashier->id]);
+        $this->actingAs($cashier, 'sanctum')->postJson('/api/sales', ['product_id' => $product->id, 'qty' => 2])->assertCreated();
+        $this->assertSame(0, $product->fresh()->stock);
+        $this->postJson('/api/sales', ['product_id' => $product->id, 'qty' => 1])->assertStatus(400);
+    }
+
+    public function test_empty_stock_means_unlimited(): void
+    {
+        $cashier = User::factory()->create(['role' => 'caissier']);
+        $product = $this->product(['name' => 'Plat du jour', 'sale_price' => 2500, 'stock' => null, 'declared_for_user_id' => $cashier->id]);
+        $this->actingAs($cashier, 'sanctum')->postJson('/api/sales', ['product_id' => $product->id, 'qty' => 50])->assertCreated()->assertJsonPath('total_sale', 125000);
+        $this->assertNull($product->fresh()->stock);
+    }
+
+    public function test_cashier_only_sells_products_entrusted_to_them(): void
+    {
+        $cashier = User::factory()->create(['role' => 'caissier']);
+        $other = User::factory()->create(['role' => 'caissier']);
+        $product = $this->product(['name' => 'Soda', 'sale_price' => 500, 'stock' => 10, 'declared_for_user_id' => $other->id]);
+        $this->actingAs($cashier, 'sanctum')->postJson('/api/sales', ['product_id' => $product->id, 'qty' => 1])->assertForbidden();
+        $this->getJson("/api/products/{$product->id}")->assertNotFound();
+        $this->assertSame(10, $product->fresh()->stock);
     }
 }

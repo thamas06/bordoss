@@ -69,7 +69,7 @@ export default function ProductList({ products, onSelect, role, employees, onDel
                     </p>
                     {isDeclared && (
                       <p className="text-xs text-tertiary font-semibold mt-1">
-                        DÉCLARÉ PAR {employeeName?.toUpperCase()}
+                        CONFIÉ À {employeeName?.toUpperCase()}
                       </p>
                     )}
                   </div>
@@ -100,8 +100,8 @@ export default function ProductList({ products, onSelect, role, employees, onDel
                   </div>
                   <div>
                     <p className="text-xs text-on-surface-variant">Stock</p>
-                    <p className={`font-bold ${p.stock && p.stock < 10 ? 'text-error' : 'text-on-background'}`}>
-                      {p.stock ?? p.stock === 0 ? p.stock : '∞'}
+                    <p className={`font-bold ${p.stock !== null && p.stock < 10 ? 'text-error' : 'text-on-background'}`}>
+                      {p.stock === null ? '∞' : p.stock === 0 ? 'Épuisé' : p.stock}
                     </p>
                   </div>
                   {role === 'admin' && (
@@ -124,15 +124,15 @@ export default function ProductList({ products, onSelect, role, employees, onDel
 
                 <button
                   onClick={() => onSelect && onSelect(p)}
-                  disabled={!isDeclared && role !== 'admin'}
+                  disabled={(!isDeclared && role !== 'admin') || p.stock === 0}
                   className={`w-full py-2.5 rounded-xl font-headline font-bold text-sm transition-all ${
-                    isDeclared || role === 'admin'
+                    (isDeclared || role === 'admin') && p.stock !== 0
                       ? 'btn-primary flex items-center justify-center gap-2'
                       : 'bg-surface-container-highest text-on-surface-variant cursor-not-allowed opacity-50'
                   }`}
                 >
                   <span className="material-symbols-outlined text-sm">shopping_cart</span>
-                  {isDeclared ? 'Vendre maintenant' : 'En attente de déclaration'}
+                  {p.stock === 0 ? 'Épuisé' : isDeclared ? 'Vendre maintenant' : 'En attente de déclaration'}
                 </button>
               </div>
             )

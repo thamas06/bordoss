@@ -90,8 +90,10 @@ export default function Register({ onRegister }) {
                 onChange={e => setPassword(e.target.value)}
                 className="input-field"
                 placeholder="••••••••"
+                minLength={8}
                 required
               />
+              <p className="text-xs text-on-primary-container mt-1">8 caractères minimum.</p>
             </div>
 
             <div>

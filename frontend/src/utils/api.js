@@ -1,6 +1,33 @@
 const TOKEN_KEY = 'gd_api_token'
 
-const API_BASE = import.meta.env.VITE_API_URL || ''
+// Vide en développement : Vite redirige /api vers Laravel (vite.config.js).
+// En production, l'adresse de l'API (ex. https://mon-api.onrender.com), définie au moment du build.
+const API_BASE = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '')
+
+/** Transforme une réponse ou une panne réseau en message lisible. */
+async function failure(res, fallback){
+  if(!res) return new Error("Impossible de joindre le serveur. Vérifiez que l'API Laravel est lancée (php artisan serve).")
+  const data = await res.json().catch(() => null)
+  if(data?.errors){
+    const first = Object.values(data.errors)[0]
+    return new Error(Array.isArray(first) ? first[0] : first)
+  }
+  if(res.status === 429) return new Error('Trop de tentatives. Patientez une minute.')
+  if(res.status >= 500) return new Error(data?.message && !/server error/i.test(data.message) ? `Erreur du serveur : ${data.message}` : 'Erreur du serveur. Consultez storage/logs/laravel.log.')
+  return new Error(data?.message || fallback)
+}
+
+async function post(path, body){
+  try {
+    return await fetch(API_BASE + path, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+      body: JSON.stringify(body)
+    })
+  } catch {
+    return null
+  }
+}
 
 export function setToken(t){
   if(t) localStorage.setItem(TOKEN_KEY, t)
@@ -14,38 +41,23 @@ export function getToken(){
 export async function authFetch(path, opts = {}){
   const token = getToken()
   const headers = Object.assign({}, opts.headers || {})
+  headers['Accept'] = 'application/json'
   if(token) headers['Authorization'] = 'Bearer ' + token
   return fetch(API_BASE + path, Object.assign({}, opts, { headers }))
 }
 
 export async function login(email, password){
-  const res = await fetch(API_BASE + '/api/login', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ email, password })
-  })
-  const data = await res.json().catch(() => null)
-  if(!res.ok || !data?.token){
-    throw new Error(data?.message || 'Email ou mot de passe incorrect')
-  }
+  const res = await post('/api/login', { email, password })
+  if(!res?.ok) throw await failure(res, 'Email ou mot de passe incorrect.')
+  const data = await res.json()
   setToken(data.token)
   return data
 }
 
 export async function register(name, email, password, password_confirmation){
-  const res = await fetch(API_BASE + '/api/register', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ name, email, password, password_confirmation })
-  })
-  const data = await res.json().catch(() => null)
-  if(!res.ok || !data?.token){
-    if(data?.errors){
-      const firstError = Object.values(data.errors)[0]
-      throw new Error(Array.isArray(firstError) ? firstError[0] : firstError)
-    }
-    throw new Error(data?.message || 'Erreur lors de l\'inscription')
-  }
+  const res = await post('/api/register', { name, email, password, password_confirmation })
+  if(!res?.ok) throw await failure(res, "Erreur lors de l'inscription.")
+  const data = await res.json()
   setToken(data.token)
   return data
 }
@@ -56,10 +68,7 @@ export async function assignRole(userId, role){
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ role })
   })
-  if(!res.ok){
-    const data = await res.json().catch(() => null)
-    throw new Error(data?.message || 'Erreur lors de l\'attribution du rôle')
-  }
+  if(!res.ok) throw await failure(res, "Erreur lors de l'attribution du rôle")
   return await res.json()
 }
 
@@ -68,14 +77,18 @@ export async function deleteUser(userId){
     method: 'DELETE',
     headers: { 'Content-Type': 'application/json' },
   })
-  if(!res.ok){
-    const data = await res.json().catch(() => null)
-    throw new Error(data?.message || 'Impossible de supprimer cet utilisateur')
-  }
+  if(!res.ok) throw await failure(res, 'Impossible de supprimer cet utilisateur')
   return await res.json()
 }
 
 export async function logout(){
-  await authFetch('/api/logout', { method: 'POST' })
+  try { await authFetch('/api/logout', { method: 'POST' }) } catch { /* déjà hors ligne */ }
   setToken(null)
+}
+
+/** Relit le compte connecté (rôle à jour). */
+export async function me(){
+  const res = await authFetch('/api/user')
+  if(!res.ok) throw await failure(res, 'Session expirée')
+  return res.json()
 }

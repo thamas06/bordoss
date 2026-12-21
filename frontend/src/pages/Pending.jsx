@@ -1,6 +1,22 @@
-import React from 'react'
+import React, { useState } from 'react'
 
-export default function Pending({ currentUser, onLogout }) {
+export default function Pending({ currentUser, onLogout, onRefresh }) {
+  const [message, setMessage] = useState('')
+  const [checking, setChecking] = useState(false)
+
+  async function check() {
+    setChecking(true)
+    setMessage('')
+    try {
+      const u = await onRefresh()
+      if (u.role === 'pending') setMessage("Toujours en attente. Réessayez après la validation par l'administrateur.")
+    } catch (err) {
+      setMessage(err.message)
+    } finally {
+      setChecking(false)
+    }
+  }
+
   return (
     <div className="min-h-screen flex items-center justify-center bg-surface p-4">
       <div className="w-full max-w-md text-center">
@@ -44,6 +60,17 @@ export default function Pending({ currentUser, onLogout }) {
         <p className="text-xs text-on-primary-container mb-6">
           Contactez votre administrateur pour activer votre accès.
         </p>
+
+        {message && <p className="text-sm text-on-background mb-4" role="status">{message}</p>}
+
+        <button
+          onClick={check}
+          disabled={checking}
+          className="btn-primary w-full flex items-center justify-center gap-2 mb-3 disabled:opacity-50"
+        >
+          <span className="material-symbols-outlined text-sm">refresh</span>
+          {checking ? 'Vérification…' : 'Vérifier mon accès'}
+        </button>
 
         {/* Bouton déconnexion */}
         <button

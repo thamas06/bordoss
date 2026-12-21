@@ -4,47 +4,40 @@ namespace Database\Seeders;
 
 use App\Models\User;
 use Illuminate\Database\Seeder;
-use Illuminate\Support\Facades\DB;
 
+/**
+ * Ne supprime jamais de données : crée seulement les comptes manquants.
+ *
+ * - Administrateur : ADMIN_EMAIL et ADMIN_PASSWORD du .env (obligatoire en production).
+ * - Comptes de démonstration : seulement en local (APP_ENV=local).
+ */
 class DatabaseSeeder extends Seeder
 {
     public function run(): void
     {
-        // Ne pas supprimer les données existantes lors du seed.
-        // Crée uniquement les utilisateurs par défaut manquants.
+        $email = config('app.admin.email');
+        $password = config('app.admin.password');
 
-        $defaultUsers = [
-            [
-                'name'     => 'Administrateur',
-                'email'    => 'admin@cinquantenaire.com',
-                'password' => bcrypt('admin123'),
-                'role'     => 'admin',
-            ],
-            [
-                'name'     => 'Manager',
-                'email'    => 'manager@cinquantenaire.com',
-                'password' => bcrypt('manager123'),
-                'role'     => 'manager',
-            ],
-            [
-                'name'     => 'Alice',
-                'email'    => 'alice@cinquantenaire.com',
-                'password' => bcrypt('alice123'),
-                'role'     => 'caissier',
-            ],
-            [
-                'name'     => 'Bob',
-                'email'    => 'bob@cinquantenaire.com',
-                'password' => bcrypt('bob123'),
-                'role'     => 'caissier',
-            ],
-        ];
+        if ($email && $password) {
+            $this->account('Administrateur', $email, $password, 'admin');
+        } elseif (! app()->isLocal()) {
+            $this->command?->warn('ADMIN_EMAIL et ADMIN_PASSWORD sont vides : aucun administrateur créé.');
+        }
 
-        foreach ($defaultUsers as $userData) {
-            User::firstOrCreate(
-                ['email' => $userData['email']],
-                $userData
-            );
+        if (app()->isLocal()) {
+            $this->account('Administrateur', 'admin@cinquantenaire.com', 'admin123', 'admin');
+            $this->account('Manager', 'manager@cinquantenaire.com', 'manager123', 'manager');
+            $this->account('Alice', 'alice@cinquantenaire.com', 'alice123', 'caissier');
+            $this->account('Bob', 'bob@cinquantenaire.com', 'bob123', 'caissier');
+            $this->account('Employé Démo', 'employe@cinquantenaire.com', 'employe123', 'employee');
+        }
+    }
+
+    private function account(string $name, string $email, string $password, string $role): void
+    {
+        $user = User::firstOrNew(['email' => mb_strtolower($email)]);
+        if (! $user->exists) {
+            $user->forceFill(['name' => $name, 'password' => $password, 'role' => $role])->save();
         }
     }
 }
